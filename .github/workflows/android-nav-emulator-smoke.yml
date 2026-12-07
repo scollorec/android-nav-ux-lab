@@ -35,6 +35,7 @@ jobs:
       EXPECTED_APK: Android-Nav-Production-dev.apk
       RUN_ID: ${{ github.event.client_payload.run_id || inputs.android_nav_run_id }}
       EXPECTED_SOURCE_SHA: ${{ github.event.client_payload.source_sha || inputs.expected_source_sha }}
+      EXPECTED_SOURCE_BRANCH: ${{ github.event.client_payload.source_branch || '' }}
     steps:
       - name: Checkout test harness repository
         uses: actions/checkout@v4
@@ -68,9 +69,10 @@ jobs:
                    -H "Authorization: Bearer $ANDROID_NAV_READ_TOKEN"
                    -H "X-GitHub-Api-Version: 2022-11-28")
           curl --fail-with-body --silent --show-error "${headers[@]}" "$api/actions/runs/$RUN_ID" -o run.json
-          jq -e --arg sha "$EXPECTED_SOURCE_SHA" '
+          jq -e --arg sha "$EXPECTED_SOURCE_SHA" --arg branch "$EXPECTED_SOURCE_BRANCH" '
             .id and .status == "completed" and .conclusion == "success"
             and (.head_sha | ascii_downcase) == ($sha | ascii_downcase)
+            and ($branch == "" or .head_branch == $branch)
             and (.head_branch == "feature/s23-stitch-drawer-parity" or .head_branch == "feature/t1-tesla-experience" or .head_branch == "feature/uxlab-gps-location-follow-t1")
             and (.event == "push" or .event == "workflow_dispatch")
           ' run.json >/dev/null || {
