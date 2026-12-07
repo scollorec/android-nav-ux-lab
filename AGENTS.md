@@ -79,7 +79,7 @@ For repository-owned scripts invoked explicitly as `bash path/to/script.sh`, req
 
 ### Preserve workflow boundaries
 
-- The cloud emulator workflow is deliberately manual-only. Do not add push, pull_request or pull_request_target triggers without an explicit architecture and security review.
+- The cloud emulator workflow may run from explicit `workflow_dispatch` or a narrowly scoped `repository_dispatch` sent by the trusted private Android-nav build after a successful artifact upload. This cross-repository hand-off requires an architecture/security review, a source-side token scoped only to the public lab repository's Contents: write permission, and lab-side validation of successful run, exact source SHA, trusted branch, artifact digest, package and ABI. Never add direct `push`, `pull_request` or `pull_request_target` triggers.
 - Keep the job constrained to main.
 - Keep permissions least-privilege; this lab normally needs contents: read.
 - Run the harness regression tests before spending time booting the cloud emulator.
@@ -123,7 +123,7 @@ The regression suite must cover:
 - App crash or ANR in logcat.
 - Failure diagnostics and JUnit XML are produced even when setup or an assertion fails.
 - JUnit XML is parsed and expected test/failure counts are checked.
-- Workflow policy: checkout and order, manual-only triggers and one-line emulator Action command.
+- Workflow policy: checkout and order, only manual or authenticated repository_dispatch triggers (never direct push/PR triggers), and one-line emulator Action command.
 
 A mocked test is not a hosted-emulator test. MAP READY in the current app means the MapLibre style callback ran; it does not prove all map tiles rendered. The central-viewport screenshot check is a heuristic, not semantic map recognition. Never claim that routes, GPS or navigation work unless separate tests establish that.
 
@@ -193,7 +193,8 @@ Do not rerun deterministic failures unchanged. Reruns are for demonstrated trans
 - Verify the artifact ZIP digest against GitHub metadata before extraction.
 - Verify APK filename, package, ABI and APK checksum before installation.
 - Keep ANDROID_NAV_READ_TOKEN in a repository Actions secret, scoped to the private Android-nav repository with Actions read-only permission.
-- Pass the token only to the API steps that need it. Never echo it, write it to evidence or expose it to untrusted code.
+- The private Android-nav repository may hold ANDROID_NAV_LAB_DISPATCH_TOKEN, scoped only to this public lab repository with Contents: write permission, to emit the trusted repository_dispatch event. It must never be exposed to pull-request jobs.
+- Pass each token only to the API/dispatch step that needs it. Never echo it, write it to evidence or expose it to untrusted code.
 - Do not introduce fork/PR paths into the secret-bearing job.
 - Use synthetic coordinates and test destinations only.
 
