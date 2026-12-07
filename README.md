@@ -50,20 +50,17 @@ it. See the scenario catalogue for the failure evidence and current status.
 ## Operating model
 
 1. Select a successful, trusted Android-nav workflow run and its exact source commit.
-2. The manually dispatched lab workflow retrieves the emulator APK artifact from
-   the private Android-nav repository using a narrowly scoped read-only GitHub token
-   stored as an Actions secret.
+2. A successful Android-nav push build automatically dispatches the lab workflow with its run ID and source SHA. The lab retrieves the universal DEV APK from the private repository using a narrowly scoped read-only GitHub token stored as an Actions secret.
 3. The workflow verifies artifact identity, APK checksum, package and ABI.
 4. It boots a temporary Android x86_64 emulator, installs and launches the app,
    and runs the automated user-scenario suite.
 5. Screenshots, UI hierarchy, logcat and test reports are uploaded as short-retention lab artifacts.
 
-The lab must not clone or build private Android-nav source code. The cross-repository
-token must never be exposed to untrusted pull-request code or printed in logs.
+The lab does not clone or build private Android-nav source code. After a successful signed DEV APK build and artifact upload, Android-nav sends a `repository_dispatch` event to this repository. The lab then retrieves the exact artifact from that run using its read-only `ANDROID_NAV_READ_TOKEN`, validates the source SHA, trusted branch, artifact digest, package and both native ABIs, and runs the hosted emulator suite. Explicit manual dispatch remains available for controlled reruns. The source repository's `ANDROID_NAV_LAB_DISPATCH_TOKEN` is restricted to this lab repository's Contents: write permission and is used only by successful push builds; it is never exposed to pull-request jobs.
 
 ## Running the cloud smoke test
 
-See [the cloud smoke test runbook](docs/RUN_CLOUD_SMOKE_TEST.md) for one-time token setup and the first manual run. The workflow is [Android-nav cloud emulator smoke test](.github/workflows/android-nav-emulator-smoke.yml).
+See [the cloud smoke test runbook](docs/RUN_CLOUD_SMOKE_TEST.md) for one-time token setup, automatic hand-off configuration and manual reruns. The workflow is [Android-nav cloud emulator smoke test](.github/workflows/android-nav-emulator-smoke.yml).
 
 ## Cost
 
