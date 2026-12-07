@@ -13,26 +13,11 @@
 The lab does not clone or build the private application source. It tests the
 APK produced by the private repository's trusted workflow.
 
-## Existing emulator APK — verified
+## APK contract
 
-The Android-nav workflow already has a dedicated emulator build. At commit
-`31dbb27aa81cc37b889a01610aab3db23aecc560`, the workflow contains these steps:
+Android-nav builds one signed DEV APK containing both `arm64-v8a` and `x86_64` native libraries. This keeps the Galaxy S23 installation and the hosted x86_64 emulator on the same source revision and application package. The artifact is named `android-nav-production-dev-universal-release-apk`, contains `Android-Nav-Production-dev.apk`, and is retained for seven days. The package is `com.scollorec.androidnav.dev`.
 
-- `Build signed Android-nav-emulator APK`
-- `Verify emulator APK signature, package and ABI`
-- `Upload signed emulator APK`
-- `Send signed emulator APK to Telegram`
-
-The uploaded artifact is named
-`android-nav-emulator-x86_64-release-apk`, contains
-`Android-Nav-emulator-x86_64.apk`, and is retained for 7 days.
-The workflow verifies package `com.scollorec.androidnav.emulator`
-and ABI `x86_64`.
-
-Evidence: [successful Android-nav run #173](https://github.com/scollorec/Android-nav/actions/runs/44998552450).
-
-**No Gradle or APK build changes are required for the lab's initial integration.**
-The lab should consume this existing artifact.
+The lab rejects any source run that is not completed successfully, is not from an explicitly trusted feature branch, does not match the supplied source SHA, or lacks exactly one unexpired artifact with the expected name and digest. Before installation it verifies the APK filename, package, both required ABIs and APK SHA-256.
 
 ## Security boundary
 
@@ -40,7 +25,7 @@ The lab should consume this existing artifact.
 - The private-repository read token must be stored only as an Actions secret.
 - Use a fine-grained token restricted to the Android-nav repository with
   Actions read access only, where GitHub supports the required artifact API.
-- The token is used only in manually dispatched trusted runs.
+- The read token is used only in trusted `repository_dispatch` or explicit manual runs on `main`. The dispatch event is emitted only by the private source build after successful APK upload.
 - Never print the token or include it in artifacts.
 - Never upload signing keys, private app configuration or real user data.
 - Do not use `pull_request_target` or expose secrets to forked pull requests.
@@ -48,16 +33,16 @@ The lab should consume this existing artifact.
 
 ## Workflow shape
 
-1. Manually dispatch the lab with an explicit Android-nav workflow run ID.
-2. Confirm the run succeeded, is from an allowed trusted branch, and has the
-   expected source commit.
-3. Download artifact `android-nav-emulator-x86_64-release-apk` from that run.
-4. Verify the APK SHA-256, package name and native ABI before installation.
-5. Start a pinned Android x86_64 emulator image on a GitHub-hosted Linux runner.
-6. Install the APK, wait for boot completion and launch the application.
-7. Run smoke/UI tests and collect screenshots plus logcat on both success and failure.
-8. Upload test evidence with short retention.
-9. Let the runner terminate the emulator at job completion.
+1. After a successful push build uploads the signed universal DEV APK, Android-nav sends a `repository_dispatch` event containing the source workflow run ID, source SHA and branch.
+2. The lab validates the run succeeded, is from an allowed trusted branch, and has the exact source commit.
+3. Download artifact `android-nav-production-dev-universal-release-apk` from that run.
+4. Verify the GitHub artifact ZIP digest, APK SHA-256, package name and both native ABIs before installation.
+5. Explicit `workflow_dispatch` remains available for controlled reruns; it uses the same validation path.
+6. Start a pinned Android x86_64 emulator image on a GitHub-hosted Linux runner.
+7. Install the APK, wait for boot completion and launch the application.
+8. Run smoke/UI tests and collect screenshots plus logcat on both success and failure.
+9. Upload test evidence with short retention.
+10. Let the runner terminate the emulator at job completion.
 
 The workflow must fail if the artifact is missing, stale, has the wrong package
 or ABI, or does not match the requested source commit.
