@@ -1,17 +1,18 @@
 name: Android-nav cloud emulator smoke test
 
 on:
+  # Trusted Android-nav build dispatches this event only after its signed APK artifact is uploaded.
+  repository_dispatch:
+    types: [android-nav-apk-ready]
   workflow_dispatch:
     inputs:
       android_nav_run_id:
-        description: "Successful Android-nav Actions run ID containing the x86_64 emulator APK"
+        description: "Successful Android-nav Actions run ID containing the universal DEV APK"
         required: true
-        default: "44998552450"
         type: string
       expected_source_sha:
         description: "Expected Android-nav source commit SHA (40 hex characters)"
         required: true
-        default: "31dbb27aa81cc37b889a01610aab3db23aecc560"
         type: string
 
 permissions:
@@ -23,17 +24,17 @@ concurrency:
 
 jobs:
   emulator-smoke:
-    # This job is deliberately manual-only. Never add pull_request or pull_request_target.
-    if: github.ref == 'refs/heads/main'
+    # Only trusted source-build dispatches and explicit operator runs on main are accepted.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'repository_dispatch' && github.event.action == 'android-nav-apk-ready'))
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
       ANDROID_NAV_REPO: scollorec/Android-nav
-      ARTIFACT_NAME: android-nav-emulator-x86_64-release-apk
-      EXPECTED_PACKAGE: com.scollorec.androidnav.emulator
-      EXPECTED_APK: Android-Nav-emulator-x86_64.apk
-      RUN_ID: ${{ inputs.android_nav_run_id || '44998552450' }}
-      EXPECTED_SOURCE_SHA: ${{ inputs.expected_source_sha || '31dbb27aa81cc37b889a01610aab3db23aecc560' }}
+      ARTIFACT_NAME: android-nav-production-dev-universal-release-apk
+      EXPECTED_PACKAGE: com.scollorec.androidnav.dev
+      EXPECTED_APK: Android-Nav-Production-dev.apk
+      RUN_ID: ${{ github.event.client_payload.run_id || inputs.android_nav_run_id }}
+      EXPECTED_SOURCE_SHA: ${{ github.event.client_payload.source_sha || inputs.expected_source_sha }}
     steps:
       - name: Checkout test harness repository
         uses: actions/checkout@v4
@@ -70,7 +71,7 @@ jobs:
           jq -e --arg sha "$EXPECTED_SOURCE_SHA" '
             .id and .status == "completed" and .conclusion == "success"
             and (.head_sha | ascii_downcase) == ($sha | ascii_downcase)
-            and (.head_branch == "feature/t1-tesla-experience" or .head_branch == "feature/uxlab-gps-location-follow-t1")
+            and (.head_branch == "feature/s23-stitch-drawer-parity" or .head_branch == "feature/t1-tesla-experience" or .head_branch == "feature/uxlab-gps-location-follow-t1")
             and (.event == "push" or .event == "workflow_dispatch")
           ' run.json >/dev/null || {
             echo "::error::Run must be successful, completed, from an explicitly trusted feature branch, and match expected SHA."
@@ -111,12 +112,13 @@ jobs:
           [[ -x "$aapt_path" ]] || { echo "::error::aapt not found"; exit 1; }
           package="$("$aapt_path" dump badging "$APK_PATH" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -1)"
           [[ "$package" == "$EXPECTED_PACKAGE" ]] || { echo "::error::Unexpected APK package: $package"; exit 1; }
-          unzip -Z1 "$APK_PATH" | grep -q '^lib/x86_64/' || { echo "::error::APK does not contain x86_64 native libraries"; exit 1; }
+          APK_ABIS="$(unzip -Z1 "$APK_PATH" | awk -F/ '$1 == "lib" && NF > 2 {print $2}' | sort -u | tr '\n' ' ')"
+          [[ "$APK_ABIS" == "arm64-v8a x86_64 " ]] || { echo "::error::APK must contain arm64-v8a and x86_64 native libraries; found: $APK_ABIS"; exit 1; }
           sha256sum "$APK_PATH" | tee evidence/apk/apk.sha256
           "$aapt_path" dump badging "$APK_PATH" | sed -n '1,3p' > evidence/apk/apk-badging.txt
           {
             echo "package=$package"
-            echo "abi=x86_64"
+            echo "abis=$APK_ABIS"
             echo "apk_sha256=$(cut -d' ' -f1 evidence/apk/apk.sha256)"
           } >> evidence/apk-verification.txt
 
