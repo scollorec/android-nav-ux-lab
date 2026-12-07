@@ -39,9 +39,16 @@ if grep -q 'reactivecircus/android-emulator-runner@v2' "$WORKFLOW"; then
   echo "The workflow must use the readiness-aware emulator launcher." >&2
   exit 1
 fi
-grep -q '^  workflow_dispatch:' "$ROOT/.github/workflows/android-nav-emulator-smoke.yml"
-if grep -Eq '^  (push|pull_request|pull_request_target):' "$ROOT/.github/workflows/android-nav-emulator-smoke.yml"; then
-  echo "The workflow must remain manual-only" >&2
+grep -q '^  workflow_dispatch:' "$WORKFLOW"
+grep -q '^  repository_dispatch:' "$WORKFLOW"
+grep -q 'types: \[android-nav-apk-ready\]' "$WORKFLOW"
+grep -q 'github.event.client_payload.run_id' "$WORKFLOW"
+grep -q 'github.event.client_payload.source_sha' "$WORKFLOW"
+grep -q 'android-nav-production-dev-universal-release-apk' "$WORKFLOW"
+grep -q 'com.scollorec.androidnav.dev' "$WORKFLOW"
+grep -q 'feature/s23-stitch-drawer-parity' "$WORKFLOW"
+if grep -Eq '^  (push|pull_request|pull_request_target):' "$WORKFLOW"; then
+  echo "The workflow must not run directly on pushes or pull requests" >&2
   exit 1
 fi
 
