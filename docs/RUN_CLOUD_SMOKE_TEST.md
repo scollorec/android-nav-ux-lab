@@ -2,35 +2,34 @@
 
 ## One-time secret setup
 
-1. In the private `scollorec/Android-nav` repository, create a **fine-grained personal access token**.
-2. Restrict repository access to **only** `scollorec/Android-nav`.
-3. Grant **Actions: Read-only**. GitHub documents this permission for listing workflow-run artifacts, getting artifact metadata and downloading artifact ZIPs.
-4. In this public lab repository, open **Settings → Secrets and variables → Actions → New repository secret**.
-5. Name it exactly `ANDROID_NAV_READ_TOKEN` and paste the token value. Do not commit it, put it in workflow inputs, or send it in chat.
+### Lab → Android-nav read access
 
-The workflow only references this secret from a manually dispatched job on `main`. It has no pull-request trigger, no `pull_request_target`, and no write permissions. The token is passed only to the two API download steps and is not written to files or printed.
+1. Create a fine-grained token restricted to **only** `scollorec/Android-nav`.
+2. Grant **Actions: Read-only**.
+3. In this public lab repository, add an Actions secret named `ANDROID_NAV_READ_TOKEN`.
 
-## First run
+### Android-nav → Lab dispatch access
 
-The existing known-good source run is:
+1. Create a separate fine-grained token restricted to **only** `scollorec/android-nav-ux-lab`.
+2. Grant **Contents: Read and write** (required by GitHub's repository-dispatch API).
+3. In the private Android-nav repository, add an Actions secret named `ANDROID_NAV_LAB_DISPATCH_TOKEN`.
 
-- Android-nav run ID: `44998552450`
-- Source commit: `31dbb27aa81cc37b889a01610aab3db23aecc560`
-- Branch: `feature/t1-tesla-experience`
-- Artifact: `android-nav-emulator-x86_64-release-apk`
-- Artifact ID (at verification): `14745480165`
-- Artifact ZIP SHA-256: `d2146087a470ecc0c4dac9966e4609d204ab63f819e07576e462c700c23f966c`
+Do not reuse the read-only token for dispatch, commit either token, put tokens in workflow inputs, or send them in chat. The source workflow uses the dispatch token only after a successful push build and artifact upload. It does not expose the token to pull-request jobs. The lab workflow has only `contents: read` permissions and never executes source-repository code.
 
-This artifact has a seven-day retention period from its creation on 2026-11-22. If it expires, use a newer successful trusted run that contains the same named artifact and provide that run's exact source SHA.
+## Automatic operation
 
-In GitHub, open **Actions → Android-nav cloud emulator smoke test → Run workflow**. Enter the run ID and expected source SHA above. The workflow validates that the run completed successfully, came from the trusted `feature/t1-tesla-experience` branch, and matches the SHA before downloading anything.
+Every successful Android-nav push build on an allowed feature branch uploads the signed universal DEV APK and then dispatches this workflow with its exact run ID and source SHA. The lab validates the run and artifact before installation. If the source dispatch secret is missing or the dispatch API rejects the event, the Android-nav workflow fails visibly at its final hand-off step; it does not silently report complete delivery.
+
+## Manual rerun
+
+In GitHub, open **Actions → Android-nav cloud emulator smoke test → Run workflow** on `main`. Supply the successful Android-nav run ID and its exact source SHA. The same trusted-run, artifact and APK validation applies.
 
 ## What is checked
 
 - Private workflow run status, branch, event and exact source SHA.
-- Exactly one unexpired artifact with the expected name.
+- Exactly one unexpired universal DEV artifact with the expected name.
 - Artifact ZIP digest against GitHub's artifact metadata.
-- Extracted APK filename, package `com.scollorec.androidnav.emulator`, and x86_64 native ABI.
+- Extracted APK filename, package `com.scollorec.androidnav.dev`, and both `arm64-v8a` and `x86_64` native ABIs.
 - APK SHA-256 recorded in evidence.
 - Android API 35 Google APIs x86_64 Pixel 2 AVD created on the hosted runner. The workflow enables KVM permissions and verifies `emulator -accel-check`; it uses KVM when available and only falls back to TCG when the check fails. Before input/settings commands, the launcher checks boot completion, InputManager registration and a responsive Settings provider.
 - APK installation, launcher execution, MapLibre MapView accessibility presence, map viewport visual heuristic and crash/ANR checks.
