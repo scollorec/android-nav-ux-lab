@@ -83,7 +83,7 @@ jobs:
           jq '{run_id:.id,source_sha:.head_sha,branch:.head_branch,event:.event,workflow:.name}' run.json > evidence/source-run.json
 
           curl --fail-with-body --silent --show-error "${headers[@]}" "$api/actions/runs/$RUN_ID/artifacts" -o artifacts.json
-          artifact="$(jq -ce --arg name "$ARTIFACT_NAME" '[.artifacts[] | select(.name == $name and .expired == false)] | if length == 1 then .[0] else error("Expected exactly one unexpired emulator artifact") end' artifacts.json)"
+          artifact="$(jq -ce --arg name "$ARTIFACT_NAME" --arg run_id "$RUN_ID" '[.artifacts[] | select(.name == $name and .expired == false and .workflow_run.id == ($run_id | tonumber))] | sort_by(.created_at) | if length >= 1 then last else error("No unexpired emulator artifact found for source run") end' artifacts.json)"
           artifact_id="$(jq -r '.id' <<<"$artifact")"
           expected_zip_digest="$(jq -r '.digest // empty' <<<"$artifact")"
           [[ -n "$expected_zip_digest" ]] || { echo "::error::Artifact API did not provide a digest"; exit 1; }
