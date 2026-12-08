@@ -41,11 +41,11 @@ fixtures = (
 )
 for name, center, background in fixtures:
     image = Image.new("RGB", (480, 800), background)
-    if center:
+    if center is not None:
         x, y = center
         draw = ImageDraw.Draw(image)
-    draw.ellipse((x-65, y-65, x+65, y+65), fill=(55, 68, 112))
-    draw.polygon([(x, y-20), (x+11, y+13), (x, y+6), (x-11, y+13)], fill=(255, 255, 255))
+        draw.ellipse((x-65, y-65, x+65, y+65), fill=(55, 68, 112))
+        draw.polygon([(x, y-20), (x+11, y+13), (x, y+6), (x-11, y+13)], fill=(255, 255, 255))
     image.save(root / name)
 PY
 
