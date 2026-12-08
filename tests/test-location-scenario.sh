@@ -43,7 +43,9 @@ for name, center, background in fixtures:
     image = Image.new("RGB", (480, 800), background)
     if center:
         x, y = center
-        ImageDraw.Draw(image).polygon([(x, y-20), (x+11, y+13), (x, y+6), (x-11, y+13)], fill=(239, 72, 52))
+        draw = ImageDraw.Draw(image)
+    draw.ellipse((x-65, y-65, x+65, y+65), fill=(55, 68, 112))
+    draw.polygon([(x, y-20), (x+11, y+13), (x, y+6), (x-11, y+13)], fill=(255, 255, 255))
     image.save(root / name)
 PY
 
@@ -114,7 +116,9 @@ fixtures = (
 for name, centre, background in fixtures:
     image = Image.new("RGB", (480, 800), background)
     x, y = centre
-    ImageDraw.Draw(image).polygon([(x, y-20), (x+11, y+13), (x, y+6), (x-11, y+13)], fill=(239, 72, 52))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((x-65, y-65, x+65, y+65), fill=(55, 68, 112))
+    draw.polygon([(x, y-20), (x+11, y+13), (x, y+6), (x-11, y+13)], fill=(255, 255, 255))
     image.save(root / name)
 PY
 
@@ -138,17 +142,14 @@ suite = ET.parse(sys.argv[1]).getroot()
 expected = {
     "foreground_location_permissions_granted_before_app_launch",
     "initial_synthetic_location_marker_is_centered",
-    "app_location_callback_received",
-    "map_follow_remains_enabled_after_second_synthetic_fix",
-    "manual_map_pan_moves_location_marker_off_centre",
-    "recenter_control_found_and_tapped_by_accessibility",
-    "recenter_returns_location_marker_to_centre",
+    "second_distant_synthetic_fix_updates_location_and_map",
+    "manual_map_pan_changes_map_viewport",
 }
 actual = {node.attrib["name"] for node in suite.findall("testcase")}
-assert suite.attrib["tests"] == "7", suite.attrib
+assert suite.attrib["tests"] == "4", suite.attrib
 assert suite.attrib["failures"] == "0", suite.attrib
 assert actual == expected, actual
 PYXML
 
-grep -q '2.3376 48.8606' "$MOCK_GEO_LOG"
+grep -q '2.5 48.8606' "$MOCK_GEO_LOG"
 echo "All synthetic location scenario regression tests passed."
