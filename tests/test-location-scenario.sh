@@ -72,7 +72,7 @@ PY
 "$PYTHON" "$CHECKER" "$TMP/centre.png" --expect centered >/dev/null
 "$PYTHON" "$CHECKER" "$TMP/changed-screen.png" --expect centered --compare-to "$TMP/centre.png" >/dev/null
 "$PYTHON" "$CHECKER" "$TMP/pan.png" --expect off-centre >/dev/null
-"$PYTHON" "$CHECKER" "$TMP/suspended.png" --expect off-centre --compare-to "$TMP/pan.png" --min-background-difference 0 --max-background-difference 0.01 >/dev/null
+"$PYTHON" "$CHECKER" "$TMP/suspended.png" --expect off-centre --compare-to "$TMP/pan.png" --min-background-difference 0 --max-background-difference 0.01 --marker-must-move-from "$TMP/pan.png" >/dev/null
 "$PYTHON" "$CHECKER" "$TMP/followed.png" --expect centered --compare-to "$TMP/recentered.png" --min-background-difference 0.01 >/dev/null
 if "$PYTHON" "$CHECKER" "$TMP/centre.png" --expect centered --compare-to "$TMP/centre.png" >/dev/null 2>&1; then
   echo "Expected unchanged map background to fail" >&2
@@ -82,7 +82,7 @@ if "$PYTHON" "$CHECKER" "$TMP/missing.png" --expect centered >/dev/null 2>&1; th
   echo "Expected missing marker image to fail" >&2
   exit 1
 fi
-if "$PYTHON" "$CHECKER" "$TMP/changed-screen.png" --expect off-centre --compare-to "$TMP/pan.png" --min-background-difference 0 --max-background-difference 0.01 >/dev/null 2>&1; then
+if "$PYTHON" "$CHECKER" "$TMP/pan.png" --expect off-centre --compare-to "$TMP/pan.png" --min-background-difference 0 --max-background-difference 0.01 --marker-must-move-from "$TMP/pan.png" >/dev/null 2>&1; then
   echo "Expected a recentered camera to fail the suspended-background stability assertion" >&2
   exit 1
 fi
