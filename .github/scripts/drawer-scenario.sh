@@ -7,6 +7,9 @@ ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-${EMULATOR_PORT:-5554}}"
 ADB_BIN="${ADB_BIN:-adb}"
 EVIDENCE_DIR="${EVIDENCE_DIR:-evidence}"
 SETTLE_SECONDS="${DRAWER_SETTLE_SECONDS:-1}"
+LAB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCREENSHOT_PYTHON="${SCREENSHOT_PYTHON:-python3}"
+MAP_CHECKER="${DRAWER_MAP_CHECKER:-$LAB_ROOT/scripts/check-drawer-map-visible.py}"
 
 mkdir -p "$EVIDENCE_DIR/screenshots" "$EVIDENCE_DIR/diagnostics"
 UI_XML="$EVIDENCE_DIR/diagnostics/drawer-window.xml"
@@ -42,7 +45,7 @@ finish_drawer_test() {
     echo "::error::Drawer-open capture failed (script_exit=$rc, assertion_failures=$failures)."
     exit 1
   fi
-  echo "Production drawer-open screen captured and its visible structure checked."
+  echo "Production drawer-open screen captured; drawer content and exposed map pixels checked."
 }
 trap finish_drawer_test EXIT
 trap 'exit 130' INT
@@ -83,10 +86,10 @@ else
   record_check "route_preview_section_is_visible" false
 fi
 
-if grep -Fq 'Showing a Map created with MapLibre' "$UI_XML"; then
-  record_check "live_map_remains_mounted_under_drawer" true
+if [[ -s "$SCREENSHOT" ]] && "$SCREENSHOT_PYTHON" "$MAP_CHECKER" "$SCREENSHOT" > "$EVIDENCE_DIR/diagnostics/drawer-map-visibility-check.json" 2>&1; then
+  record_check "exposed_map_strip_has_visual_detail" true
 else
-  record_check "live_map_remains_mounted_under_drawer" false
+  record_check "exposed_map_strip_has_visual_detail" false
 fi
 
 if [[ -s "$SCREENSHOT" ]]; then
