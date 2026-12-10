@@ -183,3 +183,64 @@ Production app push run [48613026738](https://github.com/scollorec/Android-nav/a
 
 Android-nav production push run [48613402372](https://github.com/scollorec/Android-nav/actions/runs/48613402372) passed its unit-test step, including the six new camera-follow policy tests. It had advanced to signed DEV APK assembly at the time of this update. No signed APK dispatch or drawer-open screenshot exists for this new source revision until the remaining production steps and this Lab's dispatched run succeed. Keep the prior exact-SHA GPS evidence scoped to app SHA `6f310e2`.
 
+
+
+---
+
+## S23 drawer screenshot and camera-follow regression — corrected status — 2026-12-10
+
+### Production build and exact APK provenance
+
+Android-nav production run [48613402372](https://github.com/scollorec/Android-nav/actions/runs/48613402372) completed successfully for source SHA `a3b3ee310d7face5ab0a7d6374f3e63ae9cdb1c1`.
+
+- App unit tests, including all six `CameraFollowPolicyTest` cases: PASS.
+- Signed DEV build and signature verification: PASS.
+- Package: `com.scollorec.androidnav.dev`; version `0.2.128-dev`; ABIs `arm64-v8a` and `x86_64`.
+- APK SHA-256: `9ef236cac49cc81f570d7a8e886091b4dfff328c2841c0423777435dcc6c9167`.
+- Signed DEV artifact [16437466697](https://github.com/scollorec/Android-nav/actions/runs/48613402372/artifacts/16437466697), ZIP digest `sha256:848686c6489e7bae32e4cbac3f62700a5ac45eb4059764f9217763496822c114`.
+
+### Hosted run 48614741248 — screenshot captured, one false-negative assertion
+
+[UX Lab run 48614741248](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48614741248) verified exact source-run provenance, package/ABI/checksum, KVM-backed emulator startup, APK install/launch and the live MapLibre screen.
+
+- Location JUnit: 4 tests, 0 failures — permission fixture, initial centred location marker, second distant synthetic fix and map viewport change after manual pan all passed.
+- Drawer scenario opened the panel and saved `screenshots/drawer-open.png`.
+- Drawer JUnit: 5 tests, 1 failure. The only failure was the assertion that the MapLibre MapView must still appear as its own UiAutomator accessibility node while covered by the drawer/scrim. The visible screenshot disproves the implied map-disappearance interpretation: the exposed map strip is clearly rendered to the right of the panel.
+- Drawer hierarchy assertions for app identity, APEX DRIVE, Quick Waypoints and Route Preview passed; screenshot capture passed.
+
+Evidence artifact [16436828601](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48614741248/artifacts/16436828601). Screenshot resolution 1080×1920; drawer right edge x=885px (about 82% width), exposed map strip 195px. Pixel inspection of that strip: bright-pixel fraction 0.0183 and mean channel standard deviation 5.067, confirming visible map detail.
+
+### Harness correction now committed to Lab main
+
+The accessibility-node assertion is replaced by `scripts/check-drawer-map-visible.py`, which inspects only the exposed right-hand map strip in the captured PNG and fails on a blank/dark placeholder fixture. The drawer test now has positive and negative map-visibility coverage.
+
+The synthetic location scenario has been extended from 4 to 8 device assertions:
+1. Initial marker is centred.
+2. Second distant fix updates marker/camera.
+3. Manual pan changes map viewport.
+4. Third GPS fix moves the marker while map-background pixels remain unchanged (follow suspended).
+5. Open the production drawer and scroll to the real Map Controls section.
+6. Find and tap the actual Recenter map accessibility bounds.
+7. Require marker/camera to return to the current fix.
+8. Inject a fourth fix and require follow to remain active (marker centred, background changes).
+
+The marker checker supports both marker-displacement and marker-masked background-difference thresholds. Mock regression tests cover suspension, recenter recovery, drawer exposed-map pixels and negative blank-map states.
+
+Relevant current Lab main files:
+- `.github/scripts/location-scenario.sh`
+- `tests/test-location-scenario.sh`
+- `.github/scripts/drawer-scenario.sh`
+- `tests/test-drawer-scenario.sh`
+- `scripts/check-location-marker.py`
+- `scripts/check-drawer-map-visible.py`
+
+Latest Lab handover/test-plan head before this handover update: `3ef3e492c1b20047a68629268e33a8e73cf0eed8`. Workflow remains repository-dispatch / manual-only; no push or PR trigger was introduced.
+
+**The corrected harness tests have not yet been executed by a hosted run.** Android-nav checklist commit `e113a8c097d9fbcd9ae9010ab1adba5cd9159480` is intended to trigger a fresh signed DEV build and Lab dispatch with these checks enabled. Record that run separately; do not promote the mock-test result to hosted-device PASS.
+
+### Visual comparison and acceptance
+
+The screenshot visually shows the known requested drawer geometry and hierarchy: full-height charcoal panel, 82% width, Quick Waypoints and Route Preview near the top, EV Chargers on Route and Alternative Routes lower down, and a dimmed live map strip on the right. The Stitch retrieval API for project `8933265630107415570`, screen `9aef2e81095e49fdb041acf3ef9dfeee` continues to return internal errors. No exact screenshot-to-Stitch pixel comparison is claimed.
+
+Physical Galaxy S23 acceptance remains outstanding. Keep PR #15 draft/unmerged until corrected hosted tests, exact Stitch comparison when its asset can be retrieved, and device owner acceptance are complete.
+
