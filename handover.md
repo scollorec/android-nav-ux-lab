@@ -119,3 +119,52 @@ The application branch `feature/s23-stitch-drawer-parity` is integrating the sel
 
 ## Codex takeover checkpoint (2026-12-10 17:11 UTC)
 Latest check: UX Lab run 48582562405 emulator-smoke retry is still queued. Production app run 48581584564 passed for exact app SHA 6f310e2986ce43cae9d0f4c07c32ad6f15959c32; signed APK artifact 16421553183. No emulator result exists yet for this APK. Earlier run 48547430893 / artifact 16406671050 tested SHA 144526d86b33bba977ded3e2b88e5edc17466e64 and failed second-fix marker detection. Root cause remains unproven. App PR #15 is open/draft/unmerged. Codex should re-check live run/branch state, read both handovers, inspect exact APK provenance and screenshots/logs, preserve existing features, update both handovers, and keep PR open until all acceptance criteria plus physical Galaxy S23 owner acceptance pass.
+
+
+---
+
+## S23 Minimal Map — verified GPS run and drawer capture update — 2026-12-10
+
+### Corrected result for the earlier takeover checkpoint
+
+The queued retry of UX Lab run [48582562405](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48582562405) completed successfully. It tested the signed DEV APK from Android-nav production run [48581584564](https://github.com/scollorec/Android-nav/actions/runs/48581584564), exact source SHA `6f310e2986ce43cae9d0f4c07c32ad6f15959c32`, branch `feature/s23-stitch-drawer-parity`.
+
+- APK provenance, artifact digest, package and ABI validation: PASS.
+- KVM-backed API 35 x86_64 emulator boot, install and app launch: PASS.
+- Live MapLibre surface and visible map: PASS.
+- Initial synthetic GPS marker: PASS.
+- Second distant synthetic GPS fix and marker/map update: PASS.
+- Manual map pan changes the map viewport: PASS.
+- JUnit location suite: four assertions, zero failures.
+- Evidence artifact: [16431109393](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48582562405/artifacts/16431109393).
+
+The prior failure [run 48547430893](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48547430893) used a different, older app source SHA and remains historical evidence; it is superseded for the second-fix result by run 48582562405.
+
+**What this run did not test:** it did not open the drawer, compare against Stitch, prove that follow is suspended after a user pan, or prove that explicit recenter restores follow. A viewport pixel difference after pan is not equivalent to a camera-follow assertion.
+
+### Drawer-open screenshot scenario added
+
+UX Lab main now contains:
+- `.github/scripts/drawer-scenario.sh`: opens the drawer using a tap inside the left-edge activation area, captures `evidence/screenshots/drawer-open.png`, captures the UI hierarchy, and asserts the app, Quick Waypoints, Route Preview and live MapLibre node are visible.
+- `tests/test-drawer-scenario.sh`: shell/structure regression checks plus mocked positive and negative drawer-state tests.
+- The emulator launcher runs the scenario after the GPS suite; the workflow's pre-emulator regression step runs the new test.
+- The workflow remains restricted to `repository_dispatch` and explicit `workflow_dispatch` on main. No push/PR trigger or additional secret exposure was introduced.
+
+Current UX Lab head after these file updates: `6b0976e77cafac9bb375e0934362e7c2ee70206a`.
+
+The drawer screenshot has **not yet been captured by a hosted run**. The successful artifact 16431109393 contains the resting screen and GPS screenshots only. The new drawer scenario requires a subsequent successful production-app push build that dispatches the current Lab main.
+
+### App-side camera-follow tests
+
+The app branch now has the extracted `CameraFollowPolicy` and six deterministic unit tests for manual-pan suspension, GPS updates remaining suspended, successful recenter recovery, failed/no-location recenter, and destination/route-preview camera ownership. Source implementation commit: `247fbc3e218ebd68d6aa90f2d3d229c809c07c19`.
+
+Production app push run [48613026738](https://github.com/scollorec/Android-nav/actions/runs/48613026738) and PR run [48613035841](https://github.com/scollorec/Android-nav/actions/runs/48613035841) were in progress at the unit-test step when this handover was updated. Do not claim these new tests passed until CI completes. If the production push succeeds, its trusted build should dispatch the APK to this Lab and exercise the drawer capture.
+
+### Remaining work
+
+1. Inspect production CI and the resulting UX Lab run for exact source SHA `247fbc3`.
+2. Inspect the drawer-open screenshot and the drawer JUnit assertions.
+3. Compare it with the canonical Stitch screen `Apex Drive - S23 Minimal Map`, project `8933265630107415570`, screen `9aef2e81095e49fdb041acf3ef9dfeee`. Stitch retrieval failed internally in this update; no pixel-level result is claimed.
+4. Add/verify direct hosted interaction checks for pan-suspension and recenter-resume. Current unit tests cover the state policy; current emulator GPS tests do not simulate these transitions.
+5. Require physical Galaxy S23 owner validation before marking the UI accepted or merging PR #15.
+
