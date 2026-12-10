@@ -52,7 +52,7 @@ if [[ "${1:-}" == "-s" ]]; then shift 2; fi
 case "${1:-}" in
   shell)
     case "${2:-}" in
-      wm) echo "Physical size: 1080x2340" ;;
+      wm) printf "Physical size: 1080x1920\nOverride size: 1080x2340\n" ;;
       input)
         [[ "${3:-}" == "tap" ]] || exit 8
         printf '%s %s\n' "${4:-}" "${5:-}" > "$MOCK_TAP_LOG"
