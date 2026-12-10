@@ -285,3 +285,11 @@ Relevant commits: launcher `0094a771551600da3da4e8330998f07e15d0e896`, display a
 
 These changes are committed but have not yet been exercised in a successful hosted run. A new signed app build/dispatch is required; the last failed Lab run used an earlier Lab main revision and did not reach the emulator.
 
+
+
+### Viewport-aligned rerun — current status 2026-12-10
+
+Android-nav checklist commit `a7c421b52cfbc6975f9f5bfc54a24c30baba453d` triggered production run [48628168154](https://github.com/scollorec/Android-nav/actions/runs/48628168154). It is currently in setup/Android SDK preparation. A successful signed APK build will dispatch to this Lab main revision, which contains the source-run polling correction, S23-shaped 1080×2340/440dpi display override, override-size coordinate parsing, drawer screenshot aspect/pixel checks and the eight-case location/recenter journey.
+
+Previous dispatched run [48627376278](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48627376278) failed only at one-shot source-run completion validation. It did not download the APK or launch an emulator, and produced no device test evidence. The new polling guard allows up to five minutes for the source build to reach `completed/success` before verifying exact branch and SHA.
+
