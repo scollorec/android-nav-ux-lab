@@ -249,3 +249,12 @@ Physical Galaxy S23 acceptance remains outstanding. Keep PR #15 draft/unmerged u
 ### Corrected harness dispatch — current status 2026-12-10
 
 Android-nav checklist commit `e113a8c097d9fbcd9ae9010ab1adba5cd9159480` triggered production build [run 48626244980](https://github.com/scollorec/Android-nav/actions/runs/48626244980). It was in Gradle setup at last check; signed APK and UX Lab dispatch are still pending. If successful, the exact APK should exercise the corrected pixel-based drawer map-strip check and the eight-case GPS pan/suspend/recenter/resume suite. The first run [48614741248](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48614741248) remains accurately recorded as 4/4 location checks passed, drawer screenshot captured and 4/5 drawer checks passed due to the false-negative accessibility-node assertion.
+
+
+### Mock fixture hardening — 2026-12-10
+
+While reviewing the new marker-displacement tests, the synthetic street-grid fixture colours were found to overlap the blue-halo detector's colour thresholds. This could have made the test mistake map-road pixels for the GPS marker. The fixture roads have been changed to neutral greys, and a road-grid-only negative fixture now asserts that no location marker is detected without the blue halo.
+
+- Regression commit: `9dfdb3db175e9ada1857d3c56b8d857e394ec3b7`.
+- The production build run [48626244980](https://github.com/scollorec/Android-nav/actions/runs/48626244980) is already in progress. Its dispatched UX Lab will test the Lab main revision that exists at dispatch time, including this fixture correction if the build succeeds.
+- This is a mocked regression-test hardening change, not an emulator result. The eight direct app interaction checks remain unverified until the hosted run reports its JUnit outcome.
