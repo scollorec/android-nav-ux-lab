@@ -98,3 +98,46 @@ A hosted phone emulator cannot satisfy these Android Auto acceptance criteria.
 - Tests must distinguish app defects from unavailable public prototype services.
 - Network-dependent tests must report dependency failures separately from deterministic UI assertions.
 - A command that injects emulator GPS is not proof that the app consumed the fix or placed the marker correctly; assert app-visible behaviour independently.
+
+
+## S23 Stitch drawer and camera-follow regression — 2026-12-10
+
+### Production drawer capture
+
+Android-nav production build [run 48613402372](https://github.com/scollorec/Android-nav/actions/runs/48613402372) completed successfully for source SHA `a3b3ee310d7face5ab0a7d6374f3e63ae9cdb1c1`. Its signed DEV APK was validated and dispatched:
+
+- Artifact [16437466697](https://github.com/scollorec/Android-nav/actions/runs/48613402372/artifacts/16437466697), ZIP digest `sha256:848686c6489e7bae32e4cbac3f62700a5ac45eb4059764f9217763496822c114`.
+- Package `com.scollorec.androidnav.dev`; APK version `0.2.128-dev`; ABIs `arm64-v8a` and `x86_64`.
+- APK SHA-256 `9ef236cac49cc81f570d7a8e886091b4dfff328c2841c0423777435dcc6c9167`.
+
+Hosted UX Lab run [48614741248](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48614741248) verified artifact provenance, KVM emulator boot, install/launch, MapLibre surface, initial GPS marker, second distant fix and manual map pan. Its existing four-case GPS suite passed.
+
+The run failed its drawer suite on one assertion: the test expected the covered MapLibre MapView to remain a separate UIAutomator accessibility node while the drawer/scrim overlay was displayed. That node is not exposed in the overlay hierarchy. The actual drawer screenshot was captured and the visible map strip on the right is present. The evidence artifact is [16436828601](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48614741248/artifacts/16436828601), containing `screenshots/drawer-open.png` and `junit-drawer.xml`. Drawer heading, Quick Waypoints, Route Preview and screenshot-capture assertions passed; the accessibility-node assertion failed.
+
+The screenshot is 1080×1920. The left drawer is 886px wide (82.0% of the viewport); the exposed 195px map strip has visible map detail. The harness has replaced the inaccessible-node assertion with a pixel-based check of this exposed map strip. Do not equate that screenshot check with proof of the underlying view's accessibility tree.
+
+### Camera-follow / recenter emulator journey added
+
+The Lab main branch now extends the synthetic GPS journey:
+
+1. Pan the map and verify its viewport changes.
+2. Inject a third fix. Require the marker to move off-centre while the map background remains unchanged, proving the camera did not follow it.
+3. Open the production drawer, scroll to Map Controls, discover the actual `Recenter map` UI node and tap its bounds.
+4. Require the marker/camera to return to the current location.
+5. Inject a fourth fix and require the marker to remain centred with map-background movement, proving follow resumed.
+
+The marker checker now supports marker-displacement and maximum background-difference assertions, masking the marker itself while comparing map pixels. The UX Lab regression suite includes mocked cases for follow suspension, recenter recovery, map-visible drawer capture and the negative blank-map case.
+
+**Not yet executed on a hosted emulator:** these new pan-suspension and recenter-recovery assertions are committed but require a new trusted Android-nav build/dispatch. The six Android unit tests for `CameraFollowPolicy` already passed in production CI run 48613402372; they remain distinct from this device-level journey.
+
+### Current acceptance state
+
+- [x] Production signed DEV build and package / signature / ABI verification.
+- [x] Hosted emulator app launch, map and basic GPS journey.
+- [x] Drawer-open screenshot captured.
+- [x] Drawer width, hierarchy and exposed map strip visually inspected.
+- [ ] New drawer map-strip regression and negative blank-map test passed in CI.
+- [ ] Hosted camera-follow suspension and recenter-recovery journey passed.
+- [ ] Exact pixel comparison with Stitch reference screen `Apex Drive - S23 Minimal Map` (project `8933265630107415570`, screen `9aef2e81095e49fdb041acf3ef9dfeee`). The Stitch service is currently returning internal errors, so a pixel-perfect comparison is not claimed.
+- [ ] Physical Galaxy S23 installation and owner acceptance.
+
