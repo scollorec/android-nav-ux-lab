@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Detect Android-nav's blue location halo and white arrow in an emulator screenshot."""
 from __future__ import annotations
+
 import argparse
 import json
 import sys
@@ -11,9 +12,6 @@ from PIL import Image
 def find_location_halo(image: Image.Image) -> dict[str, float | int] | None:
     rgb = image.convert("RGB")
     width, height = rgb.size
-    # Search the full usable map viewport. The marker is expected to be centred
-    # after a location fix, but the off-centre scenario must still find it after
-    # the user pans the map; restricting this scan to the centre hides that state.
     left, right = int(width * 0.05), int(width * 0.95)
     top, bottom = int(height * 0.08), int(height * 0.92)
     selected = []
@@ -31,13 +29,61 @@ def find_location_halo(image: Image.Image) -> dict[str, float | int] | None:
     }
 
 
+def _inside_marker_mask(x: int, y: int, markers: list[dict[str, float | int]], width: int, height: int) -> bool:
+    # Exclude the current and previous halo/arrow footprint. This lets a follow
+    # state comparison measure map movement, not the marker itself.
+    rx, ry = max(72, int(width * 0.075)), max(90, int(height * 0.06))
+    for marker in markers:
+        if abs(x - float(marker["x"])) <= rx and abs(y - float(marker["y"])) <= ry:
+            return True
+    return False
+
+
+def compare_background(previous: Image.Image, current: Image.Image) -> float:
+    if previous.size != current.size:
+        previous = previous.resize(current.size)
+    width, height = current.size
+    previous_pixels, current_pixels = previous.convert("RGB").tobytes(), current.convert("RGB").tobytes()
+    markers = [
+        marker for marker in (
+            find_location_halo(previous),
+            find_location_halo(current),
+        ) if marker is not None
+    ]
+    changed = total = 0
+    for y in range(height):
+        for x in range(width):
+            # Mask the common centred marker region as well as both measured
+            # marker locations; all remaining pixels represent the map/UI.
+            if (
+                abs(x - width / 2) <= width * 0.12
+                and abs(y - height / 2) <= height * 0.12
+            ) or _inside_marker_mask(x, y, markers, width, height):
+                continue
+            offset = (y * width + x) * 3
+            delta = max(
+                abs(previous_pixels[offset] - current_pixels[offset]),
+                abs(previous_pixels[offset + 1] - current_pixels[offset + 1]),
+                abs(previous_pixels[offset + 2] - current_pixels[offset + 2]),
+            )
+            total += 1
+            if delta >= 24:
+                changed += 1
+    return changed / max(total, 1)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path)
     parser.add_argument("--expect", choices=("centered", "off-centre"), required=True)
     parser.add_argument("--tolerance", type=float, default=0.12)
-    parser.add_argument("--compare-to", type=Path, help="Prior viewport; require changed map background outside the marker")
+    parser.add_argument("--compare-to", type=Path, help="Prior viewport used to measure map-background movement")
     parser.add_argument("--min-background-difference", type=float, default=0.01)
+    parser.add_argument(
+        "--max-background-difference",
+        type=float,
+        help="Maximum map-background change; use after a manual pan to prove a new GPS fix did not move the camera",
+    )
     args = parser.parse_args()
     try:
         image = Image.open(args.image).convert("RGB")
@@ -60,23 +106,10 @@ def main() -> int:
     if args.compare_to is not None:
         try:
             previous = Image.open(args.compare_to).convert("RGB")
-            if previous.size != image.size:
-                previous = previous.resize(image.size)
-            previous_pixels, current_pixels = previous.tobytes(), image.tobytes()
-            changed = total = 0
-            for y in range(height):
-                for x in range(width):
-                    if abs(x - width / 2) <= width * 0.12 and abs(y - height / 2) <= height * 0.12:
-                        continue
-                    offset = (y * width + x) * 3
-                    delta = max(abs(previous_pixels[offset] - current_pixels[offset]),
-                                abs(previous_pixels[offset + 1] - current_pixels[offset + 1]),
-                                abs(previous_pixels[offset + 2] - current_pixels[offset + 2]))
-                    total += 1
-                    if delta >= 24:
-                        changed += 1
-            background_difference = changed / max(total, 1)
+            background_difference = compare_background(previous, image)
             ok = ok and background_difference >= args.min_background_difference
+            if args.max_background_difference is not None:
+                ok = ok and background_difference <= args.max_background_difference
         except Exception as exc:
             print(json.dumps({"ok": False, "error": f"Unable to compare map backgrounds: {exc}"}))
             return 2
@@ -89,6 +122,8 @@ def main() -> int:
         "normalized_offset": {"x": round(dx, 4), "y": round(dy, 4)},
         "marker_style": "blue-halo-white-arrow",
         "background_difference_ratio": None if background_difference is None else round(background_difference, 4),
+        "background_difference_min": args.min_background_difference,
+        "background_difference_max": args.max_background_difference,
     }, sort_keys=True))
     return 0 if ok else 1
 
