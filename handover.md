@@ -293,3 +293,8 @@ Android-nav checklist commit `a7c421b52cfbc6975f9f5bfc54a24c30baba453d` triggere
 
 Previous dispatched run [48627376278](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48627376278) failed only at one-shot source-run completion validation. It did not download the APK or launch an emulator, and produced no device test evidence. The new polling guard allows up to five minutes for the source build to reach `completed/success` before verifying exact branch and SHA.
 
+
+
+### Latest build status — 2026-12-10
+
+Production run [48628168154](https://github.com/scollorec/Android-nav/actions/runs/48628168154), exact source SHA `a7c421b52cfbc6975f9f5bfc54a24c30baba453d`, has finished Android SDK installation and is currently running `:app:testDevDebugUnitTest`. The signed DEV build and dispatch have not yet started. Once the source run completes successfully, this Lab's corrected validator will poll until completion before retrieving the exact artifact. Run 48627376278 failed before emulator execution; it remains a source-run timing-race result, not a user-journey test.
