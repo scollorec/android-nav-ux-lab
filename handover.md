@@ -177,3 +177,9 @@ Production app push run [48613026738](https://github.com/scollorec/Android-nav/a
 - The successful earlier build/GPS evidence at SHA `6f310e2` remains valid for that earlier source revision only. It does not validate the new camera-follow policy refactor or drawer-open capture.
 - If run 48613402372 succeeds through APK upload and dispatch, the updated Lab workflow will execute the added drawer scenario and upload `screenshots/drawer-open.png`; inspect its JUnit report and screenshot before marking the drawer capture complete.
 
+
+
+### Camera-follow unit tests passed; APK dispatch pending — 2026-12-10
+
+Android-nav production push run [48613402372](https://github.com/scollorec/Android-nav/actions/runs/48613402372) passed its unit-test step, including the six new camera-follow policy tests. It had advanced to signed DEV APK assembly at the time of this update. No signed APK dispatch or drawer-open screenshot exists for this new source revision until the remaining production steps and this Lab's dispatched run succeed. Keep the prior exact-SHA GPS evidence scoped to app SHA `6f310e2`.
+
