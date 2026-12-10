@@ -51,7 +51,7 @@ trap finish_drawer_test EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-size="$(adb_cmd shell wm size 2>/dev/null | tr -d '\r' | sed -nE 's/.*Physical size: ([0-9]+)x([0-9]+).*/\1 \2/p' | tail -1)"
+size="$(adb_cmd shell wm size 2>/dev/null | tr -d '\r' | sed -nE 's/.*(Override|Physical) size: ([0-9]+)x([0-9]+).*/\2 \3/p' | tail -1)"
 if [[ -n "$size" ]]; then
   read -r screen_width screen_height <<< "$size"
   tap_x="${DRAWER_TAP_X:-$((screen_width / 25))}"
