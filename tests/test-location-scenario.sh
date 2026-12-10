@@ -50,9 +50,9 @@ def scene(name, background_id, center):
     # Draw a stable but visibly different street grid for each viewport.
     offset = background_id * 11
     for x in range(10 + offset, width, 54):
-        draw.line((x, 0, x - 110, height), fill=(72, 82, 91), width=2)
+        draw.line((x, 0, x - 110, height), fill=(80, 83, 86), width=2)
     for y in range(18 + offset, height, 62):
-        draw.line((0, y, width, y + 31), fill=(94, 103, 113), width=2)
+        draw.line((0, y, width, y + 31), fill=(105, 108, 111), width=2)
     if center is not None:
         x, y = center
         draw.ellipse((x - 65, y - 65, x + 65, y + 65), fill=(55, 68, 112))
@@ -66,6 +66,7 @@ scene("pan.png", 2, (95, 610))
 scene("suspended.png", 2, (125, 625))  # Only the marker moves; map pixels stay fixed.
 scene("recentered.png", 3, (240, 400))
 scene("followed.png", 4, (240, 400))
+scene("road-only.png", 2, None)
 Image.new("RGB", (width, height), (25, 30, 36)).save(root / "missing.png")
 PY
 
@@ -74,6 +75,10 @@ PY
 "$PYTHON" "$CHECKER" "$TMP/pan.png" --expect off-centre >/dev/null
 "$PYTHON" "$CHECKER" "$TMP/suspended.png" --expect off-centre --compare-to "$TMP/pan.png" --min-background-difference 0 --max-background-difference 0.01 --marker-must-move-from "$TMP/pan.png" >/dev/null
 "$PYTHON" "$CHECKER" "$TMP/followed.png" --expect centered --compare-to "$TMP/recentered.png" --min-background-difference 0.01 >/dev/null
+if "$PYTHON" "$CHECKER" "$TMP/road-only.png" --expect centered >/dev/null 2>&1; then
+  echo "Expected neutral road-grid pixels without a GPS halo to fail" >&2
+  exit 1
+fi
 if "$PYTHON" "$CHECKER" "$TMP/centre.png" --expect centered --compare-to "$TMP/centre.png" >/dev/null 2>&1; then
   echo "Expected unchanged map background to fail" >&2
   exit 1
