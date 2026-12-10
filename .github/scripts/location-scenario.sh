@@ -60,7 +60,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 wait_for_marker() {
-  local screenshot="$1" output="$2" expectation="$3" compare_to="${4:-}" min_difference="${5:-0.01}" max_difference="${6:-}" deadline
+  local screenshot="$1" output="$2" expectation="$3" compare_to="${4:-}" min_difference="${5:-0.01}" max_difference="${6:-}" marker_from="${7:-}" deadline
   deadline=$((SECONDS + LOCATION_TIMEOUT_SECONDS))
   while (( SECONDS < deadline )); do
     if adb_cmd exec-out screencap -p > "$screenshot" 2> "$output.capture.log"; then
@@ -69,6 +69,7 @@ wait_for_marker() {
         args+=(--compare-to "$compare_to" --min-background-difference "$min_difference")
         [[ -z "$max_difference" ]] || args+=(--max-background-difference "$max_difference")
       fi
+      [[ -z "$marker_from" ]] || args+=(--marker-must-move-from "$marker_from")
       if "${args[@]}" > "$output" 2>&1; then return 0; fi
     fi
     sleep 2
@@ -146,7 +147,7 @@ fi
 # The marker must move off-centre while the background map remains stationary.
 if adb_cmd emu geo fix "$SUSPENDED_FIX_LONGITUDE" "$SUSPENDED_FIX_LATITUDE" 35 8 0 > "$EVIDENCE_DIR/diagnostics/location-fix-while-pan-suspended.txt" 2>&1; then
   sleep 8
-  if wait_for_marker "$EVIDENCE_DIR/screenshots/location-follow-suspended.png" "$EVIDENCE_DIR/diagnostics/location-follow-suspended-check.json" off-centre "$EVIDENCE_DIR/screenshots/location-after-pan.png" 0.0 0.01; then
+  if wait_for_marker "$EVIDENCE_DIR/screenshots/location-follow-suspended.png" "$EVIDENCE_DIR/diagnostics/location-follow-suspended-check.json" off-centre "$EVIDENCE_DIR/screenshots/location-after-pan.png" 0.0 0.01 "$EVIDENCE_DIR/screenshots/location-after-pan.png"; then
     record_check "manual_pan_suspends_follow_on_subsequent_gps_fix" true
   else
     record_check "manual_pan_suspends_follow_on_subsequent_gps_fix" false
