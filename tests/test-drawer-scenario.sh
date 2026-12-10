@@ -3,25 +3,48 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SCRIPT="$ROOT/.github/scripts/drawer-scenario.sh"
+CHECKER="$ROOT/scripts/check-drawer-map-visible.py"
 LAUNCHER="$ROOT/.github/scripts/launch-emulator-and-smoke.sh"
 WORKFLOW="$ROOT/.github/workflows/android-nav-emulator-smoke.yml"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 bash -n "$SCRIPT"
+python3 -m py_compile "$CHECKER"
 grep -q 'bash "$SCRIPT_DIR/drawer-scenario.sh"' "$LAUNCHER"
 grep -q 'bash tests/test-drawer-scenario.sh' "$WORKFLOW"
 grep -q 'drawer-open.png' "$SCRIPT"
 grep -q 'text="APEX DRIVE"' "$SCRIPT"
 grep -q 'text="QUICK WAYPOINTS"' "$SCRIPT"
 grep -q 'text="ROUTE PREVIEW"' "$SCRIPT"
-grep -q 'Showing a Map created with MapLibre' "$SCRIPT"
+grep -q 'check-drawer-map-visible.py' "$SCRIPT"
 if grep -Eq '^  (push|pull_request|pull_request_target):' "$WORKFLOW"; then
   echo "The UX Lab workflow must remain repository-dispatch/manual-only." >&2
   exit 1
 fi
 
 mkdir -p "$TMP/bin" "$TMP/evidence/diagnostics"
+python3 - "$TMP" <<'PY'
+import sys
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+root = Path(sys.argv[1])
+width, height = 1080, 1920
+# A realistic dark map texture is visible only in the exposed right-hand strip.
+image = Image.new("RGB", (width, height), (8, 9, 12))
+draw = ImageDraw.Draw(image)
+left = int(width * 0.82)
+for x in range(left + 8, width, 34):
+    draw.line((x, 0, x - 70, height), fill=(37, 43, 52), width=2)
+for y in range(25, height, 48):
+    draw.line((left, y, width, y + 22), fill=(28, 34, 43), width=2)
+draw.line((left + 30, 180, width - 12, 700), fill=(76, 80, 90), width=4)
+draw.line((left + 60, 950, width - 5, 1510), fill=(65, 70, 79), width=3)
+image.save(root / "drawer-with-map.png")
+Image.new("RGB", (width, height), (8, 9, 12)).save(root / "drawer-without-map.png")
+PY
+
 cat > "$TMP/bin/adb" <<'ADB'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -34,24 +57,32 @@ case "${1:-}" in
         [[ "${3:-}" == "tap" ]] || exit 8
         printf '%s %s\n' "${4:-}" "${5:-}" > "$MOCK_TAP_LOG"
         ;;
-      uiautomator) echo "UI hierchary dumped to: /sdcard/drawer-window.xml" ;;
+      uiautomator) echo "UI hierarchy dumped to: /sdcard/drawer-window.xml" ;;
       dumpsys) echo "Mock activity state" ;;
     esac
     ;;
   pull)
     if [[ "${MOCK_DRAWER_PRESENT:-1}" == "1" ]]; then
-      printf '<hierarchy><node package="%s" text="APEX DRIVE"/><node package="%s" text="QUICK WAYPOINTS"/><node package="%s" text="ROUTE PREVIEW"/><node package="%s" content-desc="Showing a Map created with MapLibre."/></hierarchy>\n' "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" > "$3"
+      printf '<hierarchy><node package="%s" text="APEX DRIVE"/><node package="%s" text="QUICK WAYPOINTS"/><node package="%s" text="ROUTE PREVIEW"/></hierarchy>\n' "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" > "$3"
     else
-      printf '<hierarchy><node package="%s" content-desc="Showing a Map created with MapLibre."/></hierarchy>\n' "$EXPECTED_PACKAGE" > "$3"
+      printf '<hierarchy><node package="%s"/></hierarchy>\n' "$EXPECTED_PACKAGE" > "$3"
     fi
     ;;
-  exec-out) printf 'mock-png-data\n' ;;
+  exec-out)
+    if [[ "${MOCK_MAP_VISIBLE:-1}" == "1" ]]; then
+      cat "$MOCK_DRAWER_SCREENSHOT"
+    else
+      cat "$MOCK_BLANK_SCREENSHOT"
+    fi
+    ;;
 esac
 ADB
 chmod +x "$TMP/bin/adb"
 export PATH="$TMP/bin:$PATH"
 export ADB_BIN=adb EXPECTED_PACKAGE="com.example.nav" ANDROID_SERIAL="emulator-5554"
 export MOCK_TAP_LOG="$TMP/tap.log"
+export MOCK_DRAWER_SCREENSHOT="$TMP/drawer-with-map.png"
+export MOCK_BLANK_SCREENSHOT="$TMP/drawer-without-map.png"
 
 EVIDENCE_DIR="$TMP/evidence" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT"
 grep -q '^43 960$' "$MOCK_TAP_LOG"
@@ -60,20 +91,29 @@ python3 - "$TMP/evidence/junit-drawer.xml" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 suite = ET.parse(sys.argv[1]).getroot()
-assert suite.attrib["tests"] == "5", suite.attrib
-assert suite.attrib["failures"] == "0", suite.attrib
-assert {case.attrib["name"] for case in suite.findall("testcase")} == {
+expected = {
     "drawer_hierarchy_belongs_to_production_app",
     "drawer_and_quick_waypoints_are_visible",
     "route_preview_section_is_visible",
-    "live_map_remains_mounted_under_drawer",
+    "exposed_map_strip_has_visual_detail",
     "drawer_open_screenshot_captured",
 }
+actual = {case.attrib["name"] for case in suite.findall("testcase")}
+assert suite.attrib["tests"] == "5", suite.attrib
+assert suite.attrib["failures"] == "0", suite.attrib
+assert actual == expected, actual
 PY
 
-if MOCK_DRAWER_PRESENT=0 EVIDENCE_DIR="$TMP/negative" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT" > "$TMP/negative.log" 2>&1; then
+if MOCK_DRAWER_PRESENT=0 EVIDENCE_DIR="$TMP/negative-drawer" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT" > "$TMP/negative-drawer.log" 2>&1; then
   echo "Expected closed drawer to fail the visible-section assertions." >&2
   exit 1
 fi
-grep -q 'name="drawer_and_quick_waypoints_are_visible"><failure' "$TMP/negative/junit-drawer.xml"
+grep -q 'name="drawer_and_quick_waypoints_are_visible"><failure' "$TMP/negative-drawer/junit-drawer.xml"
+
+if MOCK_MAP_VISIBLE=0 EVIDENCE_DIR="$TMP/negative-map" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT" > "$TMP/negative-map.log" 2>&1; then
+  echo "Expected a blank exposed map strip to fail the pixel assertion." >&2
+  exit 1
+fi
+grep -q 'name="exposed_map_strip_has_visual_detail"><failure' "$TMP/negative-map/junit-drawer.xml"
+
 echo "All drawer-open screenshot regression tests passed."
