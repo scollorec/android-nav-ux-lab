@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SCRIPT="$ROOT/.github/scripts/emulator-smoke.sh"
+LAUNCHER="$ROOT/.github/scripts/launch-emulator-and-smoke.sh"
 CHECKER="$ROOT/scripts/check-map-screenshot.py"
 WORKFLOW="$ROOT/.github/workflows/android-nav-emulator-smoke.yml"
 PYTHON="$SCREENSHOT_PYTHON"
@@ -10,6 +11,15 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 bash -n "$SCRIPT"
+bash -n "$LAUNCHER"
+grep -Fq 'shell wm size 1080x2340' "$LAUNCHER"
+grep -Fq 'shell wm density 440' "$LAUNCHER"
+grep -Fq 'Override size: 1080x2340' "$LAUNCHER"
+grep -Fq 'Override density: 440' "$LAUNCHER"
+display_size_line="$(grep -nF 'shell wm size 1080x2340' "$LAUNCHER" | cut -d: -f1)"
+display_density_line="$(grep -nF 'shell wm density 440' "$LAUNCHER" | cut -d: -f1)"
+first_app_launch_line="$(grep -nF 'ENABLE_LOCATION_SCENARIOS=1 bash "$SCRIPT_DIR/emulator-smoke.sh"' "$LAUNCHER" | cut -d: -f1)"
+(( display_size_line < display_density_line && display_density_line < first_app_launch_line ))
 "$PYTHON" - "$CHECKER" <<'PYCODE'
 from pathlib import Path
 import sys
