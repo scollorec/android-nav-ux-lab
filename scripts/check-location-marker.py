@@ -11,10 +11,11 @@ from PIL import Image
 def find_location_halo(image: Image.Image) -> dict[str, float | int] | None:
     rgb = image.convert("RGB")
     width, height = rgb.size
-    # The actual app marker is a blue translucent halo with a white arrow.
-    # Restrict detection to the central marker area to avoid unrelated UI accents.
-    left, right = int(width * 0.40), int(width * 0.60)
-    top, bottom = int(height * 0.43), int(height * 0.57)
+    # Search the full usable map viewport. The marker is expected to be centred
+    # after a location fix, but the off-centre scenario must still find it after
+    # the user pans the map; restricting this scan to the centre hides that state.
+    left, right = int(width * 0.05), int(width * 0.95)
+    top, bottom = int(height * 0.08), int(height * 0.92)
     selected = []
     for y in range(top, bottom):
         for x in range(left, right):
@@ -47,7 +48,7 @@ def main() -> int:
     width, height = image.size
     marker = find_location_halo(image)
     if marker is None:
-        print(json.dumps({"ok": False, "error": "Blue location halo not found near screen centre", "width": width, "height": height}))
+        print(json.dumps({"ok": False, "error": "Blue location halo not found in the map viewport", "width": width, "height": height}))
         return 1
 
     dx = abs(float(marker["x"]) - width / 2) / width
