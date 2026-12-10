@@ -258,3 +258,30 @@ While reviewing the new marker-displacement tests, the synthetic street-grid fix
 - Regression commit: `9dfdb3db175e9ada1857d3c56b8d857e394ec3b7`.
 - The production build run [48626244980](https://github.com/scollorec/Android-nav/actions/runs/48626244980) is already in progress. Its dispatched UX Lab will test the Lab main revision that exists at dispatch time, including this fixture correction if the build succeeds.
 - This is a mocked regression-test hardening change, not an emulator result. The eight direct app interaction checks remain unverified until the hosted run reports its JUnit outcome.
+
+
+### Source-run dispatch race diagnosed and corrected — 2026-12-10
+
+Android-nav production run [48626244980](https://github.com/scollorec/Android-nav/actions/runs/48626244980) completed successfully for source SHA `e113a8c097d9fbcd9ae9010ab1adba5cd9159480`. It passed app unit tests, signed DEV APK build, signature/package/ABI verification, upload, and the repository-dispatch step.
+
+- Artifact [16445635537](https://github.com/scollorec/Android-nav/actions/runs/48626244980/artifacts/16445635537), ZIP digest `sha256:fd9f009a907a2dd9eb19593f7cbd1273d3338dd31c9b5d6d4a94b52120aaecef`.
+- APK SHA-256 `52586a65d32141418326d3c47c41ed996471f47054526e68458700dc7ffd1b44`, size 28,435,662 bytes.
+
+UX Lab run [48627376278](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48627376278) failed at its source-run validation step before APK download or emulator execution. The validator fetched the source run once immediately after `repository_dispatch`; the source production workflow was still `in_progress` because its Telegram delivery/cleanup steps had not finished. The workflow correctly rejected that non-terminal result. No app, GPS, drawer or screenshot assertions ran in this attempt.
+
+**Correction:** the source-run validation step now polls the private Android-nav Actions API every 5 seconds for up to 60 attempts (5 minutes) until the source run is terminal, then checks `completed/success`, exact SHA, trusted branch and event before artifact retrieval. The workflow regression test now guards the poll loop. Commits:
+- Workflow fix: `935bd3fdfc2977f6be4f6324a48b6f3b648ec591`.
+- Regression guard: `8eab9bcb88e15124e1f95bfd2317fecb20f79389`.
+
+### S23 viewport alignment for visual validation
+
+To make the next screenshot comparable with the S23 / Stitch portrait canvas, the launcher now sets and verifies Android display overrides before app launch:
+- `wm size 1080x2340` — Galaxy S23 FHD+ 19.5:9 display geometry.
+- `wm density 440` — logical width of approximately 393dp, close to the Stitch 390dp design width.
+- Drawer and GPS input scripts now prefer `Override size` over the AVD's physical size when calculating touch and scroll points.
+- The drawer screenshot checker now verifies the 19.5:9 height-to-width ratio as well as exposed-map pixels; regression fixtures use the same portrait ratio.
+
+Relevant commits: launcher `0094a771551600da3da4e8330998f07e15d0e896`, display assertions `8764f78cdf244167a23269f332fc62af18e4a9da`, drawer aspect checker `f1e6c3399940f72df3f2044b393b28512b38b8ba`, tap-size parsing `fc26712fa19512a0b05b8b2d3efeb5bc57d66818` / `cfa0aae26151b14c8d7f4aa8aed734027ca3afd9`.
+
+These changes are committed but have not yet been exercised in a successful hosted run. A new signed app build/dispatch is required; the last failed Lab run used an earlier Lab main revision and did not reach the emulator.
+
