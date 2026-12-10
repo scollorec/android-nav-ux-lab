@@ -153,3 +153,8 @@ The emulator launcher has also been adjusted before app launch to set `wm size 1
 
 The run 48627376278 used the older Lab main revision and did not execute the emulator. These latest changes require a new trusted APK dispatch. Do not mark the corrected drawer suite or eight-case camera-follow journey PASS until JUnit and screenshot evidence from that new run are inspected.
 
+
+
+### Current production retry
+
+Android-nav push run [48628168154](https://github.com/scollorec/Android-nav/actions/runs/48628168154), source SHA `a7c421b52cfbc6975f9f5bfc54a24c30baba453d`, has completed setup and SDK installation and is currently running `:app:testDevDebugUnitTest`. It has not yet uploaded/dispatched a signed APK. Await only its terminal run state before the corrected Lab polling validator downloads the artifact; then inspect the emulator JUnit and screenshots.
