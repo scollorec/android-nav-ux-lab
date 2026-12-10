@@ -104,3 +104,14 @@ The application branch `feature/s23-stitch-drawer-parity` is integrating the sel
 **Next:** inspect CI and the UX Lab run for exact commit `6f310e2`; require second-fix marker visibility, follow-camera behaviour, manual-pan suspension and recenter recovery to pass. Keep app PR #15 open until validation and owner acceptance are complete.
 
 **Harness boundary:** do not modify app source from this repository, do not weaken marker assertions to manufacture a pass, and do not treat emulator launch/smoke checks as proof of GPS, routing or physical-device acceptance.
+
+
+### Exact `6f310e2` validation handoff — 2026-12-10
+
+- Production app CI [run 48581584564](https://github.com/scollorec/Android-nav/actions/runs/48581584564) completed successfully for exact app source SHA `6f310e2986ce43cae9d0f4c07c32ad6f15959c32`; unit tests, signed DEV build and APK verification passed. Artifact ID `16421553183`.
+- The automatically dispatched UX Lab run [48582562405](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48582562405) failed before artifact download or emulator startup. The source-run validator observed the production workflow as `in_progress` and rejected it although it completed successfully shortly afterward. This is a dispatch timing race, not a GPS scenario result.
+- The failed job was re-run through GitHub Actions. Retry status at handoff: queued; no new emulator evidence yet.
+- Previous evidence artifact `16406671050` belongs to app source SHA `144526d86b33bba977ded3e2b88e5edc17466e64`, not `6f310e2`. Its second-fix assertion failed; preserve that failure and do not weaken the marker check.
+- Root cause remains open. The old artifact records repeated Fused Location Provider `blocked - too close` diagnostics, while the provider dump contains the second synthetic coordinate. App source uses a 5 m minimum update distance; test the actual callback/update path before attributing causality. MapLibre 13.7.1 `OnMoveListener` is gesture-dispatched, not a programmatic `animateCamera` callback.
+- Harness boundary: do not modify app source here or weaken assertions. The current pan check measures viewport pixel change only; it does not prove follow suspension or explicit-recenter recovery.
+- Acceptance remains blocked on successful exact-SHA emulator GPS validation, screenshot inspection, complete interaction/regression checks, and physical Galaxy S23 owner acceptance.
