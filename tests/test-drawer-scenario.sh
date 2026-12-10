@@ -52,7 +52,7 @@ if [[ "${1:-}" == "-s" ]]; then shift 2; fi
 case "${1:-}" in
   shell)
     case "${2:-}" in
-      wm) echo "Physical size: 1080x1920" ;;
+      wm) echo "Physical size: 1080x2340" ;;
       input)
         [[ "${3:-}" == "tap" ]] || exit 8
         printf '%s %s\n' "${4:-}" "${5:-}" > "$MOCK_TAP_LOG"
@@ -85,7 +85,39 @@ export MOCK_DRAWER_SCREENSHOT="$TMP/drawer-with-map.png"
 export MOCK_BLANK_SCREENSHOT="$TMP/drawer-without-map.png"
 
 EVIDENCE_DIR="$TMP/evidence" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT"
-grep -q '^43 960$' "$MOCK_TAP_LOG"
+grep -q '^43 1170
+test -s "$TMP/evidence/screenshots/drawer-open.png"
+python3 - "$TMP/evidence/junit-drawer.xml" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+suite = ET.parse(sys.argv[1]).getroot()
+expected = {
+    "drawer_hierarchy_belongs_to_production_app",
+    "drawer_and_quick_waypoints_are_visible",
+    "route_preview_section_is_visible",
+    "exposed_map_strip_has_visual_detail",
+    "drawer_open_screenshot_captured",
+}
+actual = {case.attrib["name"] for case in suite.findall("testcase")}
+assert suite.attrib["tests"] == "5", suite.attrib
+assert suite.attrib["failures"] == "0", suite.attrib
+assert actual == expected, actual
+PY
+
+if MOCK_DRAWER_PRESENT=0 EVIDENCE_DIR="$TMP/negative-drawer" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT" > "$TMP/negative-drawer.log" 2>&1; then
+  echo "Expected closed drawer to fail the visible-section assertions." >&2
+  exit 1
+fi
+grep -q 'name="drawer_and_quick_waypoints_are_visible"><failure' "$TMP/negative-drawer/junit-drawer.xml"
+
+if MOCK_MAP_VISIBLE=0 EVIDENCE_DIR="$TMP/negative-map" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT" > "$TMP/negative-map.log" 2>&1; then
+  echo "Expected a blank exposed map strip to fail the pixel assertion." >&2
+  exit 1
+fi
+grep -q 'name="exposed_map_strip_has_visual_detail"><failure' "$TMP/negative-map/junit-drawer.xml"
+
+echo "All drawer-open screenshot regression tests passed."
+ "$MOCK_TAP_LOG"
 test -s "$TMP/evidence/screenshots/drawer-open.png"
 python3 - "$TMP/evidence/junit-drawer.xml" <<'PY'
 import sys
