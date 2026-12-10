@@ -102,6 +102,23 @@ def main() -> int:
     centered = dx <= args.tolerance and dy <= args.tolerance
     off_centre = dx >= 0.15 or dy >= 0.15
     ok = centered if args.expect == "centered" else off_centre
+    marker_displacement = None
+    if args.marker_must_move_from is not None:
+        try:
+            previous_marker_image = Image.open(args.marker_must_move_from).convert("RGB")
+            previous_marker = find_location_halo(previous_marker_image)
+            if previous_marker is None:
+                raise ValueError("Prior screenshot has no detectable location marker")
+            if previous_marker_image.size != image.size:
+                previous_marker_image = previous_marker_image.resize(image.size)
+            marker_displacement = (
+                ((float(marker["x"]) - float(previous_marker["x"])) ** 2
+                 + (float(marker["y"]) - float(previous_marker["y"])) ** 2) ** 0.5
+            ) / width
+            ok = ok and marker_displacement >= args.min_marker_displacement
+        except Exception as exc:
+            print(json.dumps({"ok": False, "error": f"Unable to compare GPS marker positions: {exc}"}))
+            return 2
     background_difference = None
     if args.compare_to is not None:
         try:
@@ -124,6 +141,8 @@ def main() -> int:
         "background_difference_ratio": None if background_difference is None else round(background_difference, 4),
         "background_difference_min": args.min_background_difference,
         "background_difference_max": args.max_background_difference,
+        "marker_displacement_ratio": None if marker_displacement is None else round(marker_displacement, 4),
+        "minimum_marker_displacement_ratio": args.min_marker_displacement if args.marker_must_move_from is not None else None,
     }, sort_keys=True))
     return 0 if ok else 1
 
