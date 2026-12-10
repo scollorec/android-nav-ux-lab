@@ -168,3 +168,12 @@ Production app push run [48613026738](https://github.com/scollorec/Android-nav/a
 4. Add/verify direct hosted interaction checks for pan-suspension and recenter-resume. Current unit tests cover the state policy; current emulator GPS tests do not simulate these transitions.
 5. Require physical Galaxy S23 owner validation before marking the UI accepted or merging PR #15.
 
+
+
+### CI cancellation and current production run — 2026-12-10
+
+- Android-nav push run [48613026738](https://github.com/scollorec/Android-nav/actions/runs/48613026738) and PR run [48613035841](https://github.com/scollorec/Android-nav/actions/runs/48613035841) were cancelled before the unit-test step completed; neither is evidence of a test result or signed artifact.
+- Later production push run [48613402372](https://github.com/scollorec/Android-nav/actions/runs/48613402372), on commit `a3b3ee310d7face5ab0a7d6374f3e63ae9cdb1c1`, was in the `:app:testDevDebugUnitTest` step at the time of this handover update.
+- The successful earlier build/GPS evidence at SHA `6f310e2` remains valid for that earlier source revision only. It does not validate the new camera-follow policy refactor or drawer-open capture.
+- If run 48613402372 succeeds through APK upload and dispatch, the updated Lab workflow will execute the added drawer scenario and upload `screenshots/drawer-open.png`; inspect its JUnit report and screenshot before marking the drawer capture complete.
+
