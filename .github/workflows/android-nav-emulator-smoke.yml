@@ -68,7 +68,18 @@ jobs:
           headers=(-H "Accept: application/vnd.github+json"
                    -H "Authorization: Bearer $ANDROID_NAV_READ_TOKEN"
                    -H "X-GitHub-Api-Version: 2022-11-28")
-          curl --fail-with-body --silent --show-error "${headers[@]}" "$api/actions/runs/$RUN_ID" -o run.json
+          # repository_dispatch is emitted immediately after APK upload, while
+          # the source workflow may still be finishing Telegram delivery. Poll
+          # for its terminal state instead of rejecting a valid in-progress run.
+          poll_seconds="${SOURCE_RUN_POLL_SECONDS:-5}"
+          max_attempts="${SOURCE_RUN_MAX_ATTEMPTS:-60}"
+          for ((attempt=1; attempt<=max_attempts; attempt++)); do
+            curl --fail-with-body --silent --show-error "${headers[@]}" "$api/actions/runs/$RUN_ID" -o run.json
+            status="$(jq -r '.status // empty' run.json)"
+            [[ "$status" == "completed" ]] && break
+            echo "Source Android-nav run $RUN_ID is $status; waiting (attempt $attempt/$max_attempts)."
+            if (( attempt < max_attempts )); then sleep "$poll_seconds"; fi
+          done
           jq -e --arg sha "$EXPECTED_SOURCE_SHA" --arg branch "$EXPECTED_SOURCE_BRANCH" '
             .id and .status == "completed" and .conclusion == "success"
             and (.head_sha | ascii_downcase) == ($sha | ascii_downcase)
@@ -76,7 +87,7 @@ jobs:
             and (.head_branch == "feature/s23-stitch-drawer-parity" or .head_branch == "feature/t1-tesla-experience" or .head_branch == "feature/uxlab-gps-location-follow-t1")
             and (.event == "push" or .event == "workflow_dispatch")
           ' run.json >/dev/null || {
-            echo "::error::Run must be successful, completed, from an explicitly trusted feature branch, and match expected SHA."
+            echo "::error::Source run did not complete successfully within the polling window, or failed provenance validation."
             jq '{id,status,conclusion,event,head_branch,head_sha}' run.json
             exit 1
           }
