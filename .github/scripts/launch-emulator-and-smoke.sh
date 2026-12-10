@@ -106,6 +106,25 @@ for setting in window_animation_scale transition_animation_scale animator_durati
     "$ADB_BIN" -s "$ANDROID_SERIAL" shell settings put global "$setting" 0.0
   fi
 done
+
+# Match the Galaxy S23 FHD+ 19.5:9 aspect ratio and the Stitch reference's
+# approximately 390dp design width. The 440dpi override yields a 393dp width
+# from 1080 pixels while retaining the S23's native 1080x2340 pixel geometry.
+"$ADB_BIN" -s "$ANDROID_SERIAL" shell wm size 1080x2340 > "$EVIDENCE_DIR/diagnostics/emulator-display-size-set.txt" 2>&1
+"$ADB_BIN" -s "$ANDROID_SERIAL" shell wm density 440 > "$EVIDENCE_DIR/diagnostics/emulator-display-density-set.txt" 2>&1
+"$ADB_BIN" -s "$ANDROID_SERIAL" shell wm size > "$EVIDENCE_DIR/diagnostics/emulator-display-size.txt" 2>&1
+"$ADB_BIN" -s "$ANDROID_SERIAL" shell wm density > "$EVIDENCE_DIR/diagnostics/emulator-display-density.txt" 2>&1
+grep -Fq 'Override size: 1080x2340' "$EVIDENCE_DIR/diagnostics/emulator-display-size.txt" || {
+  echo "::error::Failed to apply the Galaxy S23 1080x2340 display size." >&2
+  cat "$EVIDENCE_DIR/diagnostics/emulator-display-size.txt" >&2
+  exit 1
+}
+grep -Fq 'Override density: 440' "$EVIDENCE_DIR/diagnostics/emulator-display-density.txt" || {
+  echo "::error::Failed to apply the 440dpi Stitch-width density override." >&2
+  cat "$EVIDENCE_DIR/diagnostics/emulator-display-density.txt" >&2
+  exit 1
+}
+
 "$ADB_BIN" -s "$ANDROID_SERIAL" logcat -c
 write_bootstrap_junit 0
 ENABLE_LOCATION_SCENARIOS=1 bash "$SCRIPT_DIR/emulator-smoke.sh"
