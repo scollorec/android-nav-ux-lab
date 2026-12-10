@@ -12,6 +12,10 @@ CHECKER="${LOCATION_MARKER_CHECKER:-$LAB_ROOT/scripts/check-location-marker.py}"
 LOCATION_TIMEOUT_SECONDS="${LOCATION_SCENARIO_TIMEOUT_SECONDS:-90}"
 SECOND_LONGITUDE="${SECOND_FIX_LONGITUDE:-2.5000}"
 SECOND_LATITUDE="${SECOND_FIX_LATITUDE:-48.8606}"
+SUSPENDED_FIX_LONGITUDE="${FOLLOW_SUSPEND_FIX_LONGITUDE:-2.5030}"
+SUSPENDED_FIX_LATITUDE="${FOLLOW_SUSPEND_FIX_LATITUDE:-48.8606}"
+RESUMED_FIX_LONGITUDE="${FOLLOW_RESUME_FIX_LONGITUDE:-2.5080}"
+RESUMED_FIX_LATITUDE="${FOLLOW_RESUME_FIX_LATITUDE:-48.8606}"
 
 mkdir -p "$EVIDENCE_DIR/screenshots" "$EVIDENCE_DIR/diagnostics"
 checks=0
@@ -49,19 +53,22 @@ finish_location_test() {
     echo "::error::Synthetic location scenarios failed (script_exit=$rc, assertion_failures=$failures)."
     exit 1
   fi
-  echo "Synthetic location scenarios passed: permission grant, initial location marker, second distant GPS fix, and map pan viewport change."
+  echo "Synthetic location scenarios passed: initial/second fixes, pan suspension, explicit recenter, and follow recovery."
 }
 trap finish_location_test EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-wait_for_centered_marker() {
-  local screenshot="$1" output="$2" compare_to="${3:-}" deadline
+wait_for_marker() {
+  local screenshot="$1" output="$2" expectation="$3" compare_to="${4:-}" min_difference="${5:-0.01}" max_difference="${6:-}" deadline
   deadline=$((SECONDS + LOCATION_TIMEOUT_SECONDS))
   while (( SECONDS < deadline )); do
     if adb_cmd exec-out screencap -p > "$screenshot" 2> "$output.capture.log"; then
-      local -a args=("$SCREENSHOT_PYTHON" "$CHECKER" "$screenshot" --expect centered)
-      [[ -z "$compare_to" ]] || args+=(--compare-to "$compare_to")
+      local -a args=("$SCREENSHOT_PYTHON" "$CHECKER" "$screenshot" --expect "$expectation")
+      if [[ -n "$compare_to" ]]; then
+        args+=(--compare-to "$compare_to" --min-background-difference "$min_difference")
+        [[ -z "$max_difference" ]] || args+=(--max-background-difference "$max_difference")
+      fi
       if "${args[@]}" > "$output" 2>&1; then return 0; fi
     fi
     sleep 2
@@ -75,17 +82,17 @@ else
   record_check "foreground_location_permissions_granted_before_app_launch" false
 fi
 
-if wait_for_centered_marker "$EVIDENCE_DIR/screenshots/location-initial.png" "$EVIDENCE_DIR/diagnostics/location-initial-marker-check.json"; then
+if wait_for_marker "$EVIDENCE_DIR/screenshots/location-initial.png" "$EVIDENCE_DIR/diagnostics/location-initial-marker-check.json" centered; then
   record_check "initial_synthetic_location_marker_is_centered" true
 else
   record_check "initial_synthetic_location_marker_is_centered" false
 fi
 
-# The previous second fix was only ~3 km away. Google Play services throttled
-# delivery as "too close"; move >10 km to force a distinct fused-location update.
+# A distant second fix confirms that fresh provider updates reach the app and
+# the camera follows the new position before a manual gesture.
 if adb_cmd emu geo fix "$SECOND_LONGITUDE" "$SECOND_LATITUDE" 35 8 0 > "$EVIDENCE_DIR/diagnostics/location-second-fix.txt" 2>&1; then
   sleep 8
-  if wait_for_centered_marker "$EVIDENCE_DIR/screenshots/location-second-fix.png" "$EVIDENCE_DIR/diagnostics/location-second-marker-check.json" "$EVIDENCE_DIR/screenshots/location-initial.png"; then
+  if wait_for_marker "$EVIDENCE_DIR/screenshots/location-second-fix.png" "$EVIDENCE_DIR/diagnostics/location-second-marker-check.json" centered "$EVIDENCE_DIR/screenshots/location-initial.png"; then
     record_check "second_distant_synthetic_fix_updates_location_and_map" true
   else
     record_check "second_distant_synthetic_fix_updates_location_and_map" false
@@ -94,9 +101,8 @@ else
   record_check "second_distant_synthetic_fix_updates_location_and_map" false
 fi
 
-# Panning is verified by a real map viewport pixel change. The current app
-# does not expose a semantic recenter control in its accessibility tree, so
-# this harness no longer invents one or claims a recenter assertion.
+# Pan far enough to make the location marker visibly off-centre. Compare full
+# screenshot pixels to prove the map viewport really changed.
 swipe_points="$("$SCREENSHOT_PYTHON" - "$EVIDENCE_DIR/screenshots/location-second-fix.png" <<'PY'
 import sys
 from PIL import Image
@@ -133,4 +139,104 @@ PY
   fi
 else
   record_check "manual_map_pan_changes_map_viewport" false
+fi
+
+# A third fix is intentionally close enough to remain visible in the panned
+# viewport but distant enough to pass the provider's 5 m update threshold.
+# The marker must move off-centre while the background map remains stationary.
+if adb_cmd emu geo fix "$SUSPENDED_FIX_LONGITUDE" "$SUSPENDED_FIX_LATITUDE" 35 8 0 > "$EVIDENCE_DIR/diagnostics/location-fix-while-pan-suspended.txt" 2>&1; then
+  sleep 8
+  if wait_for_marker "$EVIDENCE_DIR/screenshots/location-follow-suspended.png" "$EVIDENCE_DIR/diagnostics/location-follow-suspended-check.json" off-centre "$EVIDENCE_DIR/screenshots/location-after-pan.png" 0.0 0.01; then
+    record_check "manual_pan_suspends_follow_on_subsequent_gps_fix" true
+  else
+    record_check "manual_pan_suspends_follow_on_subsequent_gps_fix" false
+  fi
+else
+  record_check "manual_pan_suspends_follow_on_subsequent_gps_fix" false
+fi
+
+# Recenter is an action in the real Map Controls drawer. Open the drawer,
+# scroll its content until the action is visible, and tap its actual UI bounds.
+size="$(adb_cmd shell wm size 2>/dev/null | tr -d '\r' | sed -nE 's/.*Physical size: ([0-9]+)x([0-9]+).*/\1 \2/p' | tail -1)"
+if [[ -n "$size" ]]; then
+  read -r screen_width screen_height <<< "$size"
+else
+  screen_width=1080; screen_height=1920
+fi
+drawer_x=$((screen_width / 25))
+drawer_y=$((screen_height / 2))
+adb_cmd shell input tap "$drawer_x" "$drawer_y" > "$EVIDENCE_DIR/diagnostics/location-recenter-open-drawer.txt" 2>&1
+sleep 1
+
+recenter_bounds=""
+for attempt in $(seq 1 10); do
+  adb_cmd shell uiautomator dump /sdcard/location-recenter-window.xml > "$EVIDENCE_DIR/diagnostics/location-recenter-dump.txt" 2>&1 || true
+  adb_cmd pull /sdcard/location-recenter-window.xml "$EVIDENCE_DIR/diagnostics/location-recenter-window.xml" >> "$EVIDENCE_DIR/diagnostics/location-recenter-dump.txt" 2>&1 || true
+  recenter_bounds="$("$SCREENSHOT_PYTHON" - "$EVIDENCE_DIR/diagnostics/location-recenter-window.xml" <<'PY'
+import re, sys
+from pathlib import Path
+import xml.etree.ElementTree as ET
+path = Path(sys.argv[1])
+if not path.exists():
+    raise SystemExit(0)
+try:
+    root = ET.parse(path).getroot()
+except ET.ParseError:
+    raise SystemExit(0)
+parents = {child: parent for parent in root.iter() for child in parent}
+for node in root.iter():
+    if node.attrib.get("text", "").strip().lower() == "recenter map":
+        target = node
+        while target in parents and parents[target].attrib.get("clickable") != "true":
+            target = parents[target]
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", target.attrib.get("bounds", ""))
+        if match:
+            x1, y1, x2, y2 = map(int, match.groups())
+            print((x1+x2)//2, (y1+y2)//2)
+            raise SystemExit(0)
+raise SystemExit(0)
+PY
+)" || recenter_bounds=""
+  if [[ -n "$recenter_bounds" ]]; then break; fi
+  scroll_x=$((screen_width * 42 / 100))
+  scroll_start=$((screen_height * 88 / 100))
+  scroll_end=$((screen_height * 32 / 100))
+  adb_cmd shell input swipe "$scroll_x" "$scroll_start" "$scroll_x" "$scroll_end" 450 > "$EVIDENCE_DIR/diagnostics/location-recenter-scroll-$attempt.txt" 2>&1
+  sleep 0.4
+done
+
+if [[ -n "$recenter_bounds" ]]; then
+  read -r recenter_x recenter_y <<< "$recenter_bounds"
+  printf '%s %s\n' "$recenter_x" "$recenter_y" > "$EVIDENCE_DIR/diagnostics/location-recenter-tap-target.txt"
+  if adb_cmd shell input tap "$recenter_x" "$recenter_y" > "$EVIDENCE_DIR/diagnostics/location-recenter-tap.txt" 2>&1; then
+    record_check "real_recenter_map_control_found_and_tapped" true
+  else
+    record_check "real_recenter_map_control_found_and_tapped" false
+  fi
+else
+  record_check "real_recenter_map_control_found_and_tapped" false
+fi
+
+if [[ -n "$recenter_bounds" ]]; then
+  sleep 2
+  if wait_for_marker "$EVIDENCE_DIR/screenshots/location-after-recenter.png" "$EVIDENCE_DIR/diagnostics/location-after-recenter-check.json" centered "$EVIDENCE_DIR/screenshots/location-after-pan.png"; then
+    record_check "explicit_recenter_restores_camera_to_current_location" true
+  else
+    record_check "explicit_recenter_restores_camera_to_current_location" false
+  fi
+else
+  record_check "explicit_recenter_restores_camera_to_current_location" false
+fi
+
+# A fourth, new fix proves recenter restored the ongoing follow behaviour, not
+# merely a one-off camera animation.
+if [[ -n "$recenter_bounds" ]] && adb_cmd emu geo fix "$RESUMED_FIX_LONGITUDE" "$RESUMED_FIX_LATITUDE" 35 8 0 > "$EVIDENCE_DIR/diagnostics/location-fix-after-recenter.txt" 2>&1; then
+  sleep 8
+  if wait_for_marker "$EVIDENCE_DIR/screenshots/location-follow-restored.png" "$EVIDENCE_DIR/diagnostics/location-follow-restored-check.json" centered "$EVIDENCE_DIR/screenshots/location-after-recenter.png"; then
+    record_check "subsequent_gps_fix_keeps_camera_following_after_recenter" true
+  else
+    record_check "subsequent_gps_fix_keeps_camera_following_after_recenter" false
+  fi
+else
+  record_check "subsequent_gps_fix_keeps_camera_following_after_recenter" false
 fi
