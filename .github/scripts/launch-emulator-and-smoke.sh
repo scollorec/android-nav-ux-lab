@@ -110,3 +110,4 @@ done
 write_bootstrap_junit 0
 ENABLE_LOCATION_SCENARIOS=1 bash "$SCRIPT_DIR/emulator-smoke.sh"
 bash "$SCRIPT_DIR/location-scenario.sh"
+bash "$SCRIPT_DIR/drawer-scenario.sh"
