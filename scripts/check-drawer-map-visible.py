@@ -15,6 +15,8 @@ def main() -> int:
     parser.add_argument("--map-left-fraction", type=float, default=0.82)
     parser.add_argument("--minimum-bright-pixel-fraction", type=float, default=0.005)
     parser.add_argument("--minimum-standard-deviation", type=float, default=2.5)
+    parser.add_argument("--expected-height-width-ratio", type=float, default=2340 / 1080)
+    parser.add_argument("--aspect-ratio-tolerance", type=float, default=0.02)
     args = parser.parse_args()
     try:
         image = Image.open(args.screenshot).convert("RGB")
@@ -36,14 +38,20 @@ def main() -> int:
     bright = sum(1 for pixel in pixels if max(pixel) >= 22)
     bright_fraction = bright / max(len(pixels), 1)
     standard_deviation = sum(ImageStat.Stat(crop).stddev) / 3
+    actual_ratio = height / width
+    aspect_ok = abs(actual_ratio - args.expected_height_width_ratio) <= args.aspect_ratio_tolerance
     ok = (
         crop.width >= 24
         and bright_fraction >= args.minimum_bright_pixel_fraction
         and standard_deviation >= args.minimum_standard_deviation
+        and aspect_ok
     )
     print(json.dumps({
         "ok": ok,
-        "screen": {"width": width, "height": height},
+        "screen": {"width": width, "height": height, "height_width_ratio": round(actual_ratio, 4)},
+        "expected_height_width_ratio": args.expected_height_width_ratio,
+        "aspect_ratio_tolerance": args.aspect_ratio_tolerance,
+        "aspect_ratio_ok": aspect_ok,
         "map_strip": {"left": left, "width": crop.width, "top": top, "height": crop.height},
         "bright_pixel_fraction": round(bright_fraction, 4),
         "mean_channel_standard_deviation": round(standard_deviation, 3),
