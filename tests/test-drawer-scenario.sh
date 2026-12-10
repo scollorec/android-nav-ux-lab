@@ -30,7 +30,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 root = Path(sys.argv[1])
-width, height = 1080, 1920
+width, height = 1080, 2340
 # A realistic dark map texture is visible only in the exposed right-hand strip.
 image = Image.new("RGB", (width, height), (8, 9, 12))
 draw = ImageDraw.Draw(image)
