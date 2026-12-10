@@ -87,3 +87,20 @@ The standalone ChatGPT integration created to list and dispatch approved GitHub 
 
 **Status:** Cloudflare backend teardown verified; no GitHub repository/workflow changes; ChatGPT plugin record and original GitHub token revocation remain outstanding. Do not recreate or redeploy this integration without an explicit new request and a verified browser-compatible hosting path.
 
+
+
+
+## Current S23 Minimal Map validation update — 2026-12-10
+
+The application branch `feature/s23-stitch-drawer-parity` is integrating the selected Stitch screen `Apex Drive - S23 Minimal Map`. App source remains in the private `scollorec/Android-nav` repository; this public repository remains a black-box emulator harness.
+
+- App PR: [Android-nav PR #15](https://github.com/scollorec/Android-nav/pull/15).
+- The app integration launches the S23 shell with the live MapLibre map surface and preserves existing search, destination selection, route-preview and Quick Controls paths.
+- Hosted UX Lab run [#48547430893](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48547430893) launched the S23 screen and passed the initial GPS marker and manual-pan checks. The second synthetic GPS fix assertion failed because the marker was not found in the expected viewport.
+- Evidence artifact: `uxlab-evidence.zip`, artifact ID `16406671050`; it contains launch/location screenshots and diagnostic logs. Fused-location "too close"/"too fast" messages are clues, not a confirmed root cause.
+- App commit `6f310e2986ce43cae9d0f4c07c32ad6f15959c32` changes MapLibre camera behaviour to follow subsequent GPS updates until a user pan occurs; explicit recenter re-enables following.
+- That correction is **not yet validated** by a production CI run or a subsequent UX Lab run. No GPS-fix pass or S23 visual acceptance is claimed.
+
+**Next:** inspect CI and the UX Lab run for exact commit `6f310e2`; require second-fix marker visibility, follow-camera behaviour, manual-pan suspension and recenter recovery to pass. Keep app PR #15 open until validation and owner acceptance are complete.
+
+**Harness boundary:** do not modify app source from this repository, do not weaken marker assertions to manufacture a pass, and do not treat emulator launch/smoke checks as proof of GPS, routing or physical-device acceptance.
