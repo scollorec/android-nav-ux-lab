@@ -151,5 +151,5 @@ assert suite.attrib["failures"] == "0", suite.attrib
 assert actual == expected, actual
 PYXML
 
-grep -q '2.5 48.8606' "$MOCK_GEO_LOG"
+grep -Eq '2\.5000? 48\.8606' "$MOCK_GEO_LOG"
 echo "All synthetic location scenario regression tests passed."
