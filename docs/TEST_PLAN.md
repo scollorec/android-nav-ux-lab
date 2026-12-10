@@ -141,3 +141,15 @@ The marker checker now supports marker-displacement and maximum background-diffe
 - [ ] Exact pixel comparison with Stitch reference screen `Apex Drive - S23 Minimal Map` (project `8933265630107415570`, screen `9aef2e81095e49fdb041acf3ef9dfeee`). The Stitch service is currently returning internal errors, so a pixel-perfect comparison is not claimed.
 - [ ] Physical Galaxy S23 installation and owner acceptance.
 
+
+
+## Source-run validation and S23 viewport follow-up — 2026-12-10
+
+The second dispatch attempt, UX Lab run [48627376278](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48627376278), failed before APK retrieval or emulator startup. The Android-nav source run [48626244980](https://github.com/scollorec/Android-nav/actions/runs/48626244980) had already uploaded its artifact and emitted `repository_dispatch`, but was still `in_progress` while the Lab made its one-time status request. This is a dispatch-order race, not a source build or emulator assertion result. The source run later completed successfully.
+
+The validator is now changed to poll the source Actions run every 5 seconds for up to 60 attempts (5 minutes) before checking successful completion, exact SHA, trusted branch and event. Its static harness regression test asserts the bounded polling loop.
+
+The emulator launcher has also been adjusted before app launch to set `wm size 1080x2340` and `wm density 440`. This yields a 19.5:9 S23-shaped image and approximately 393dp logical width, close to the 390dp Stitch canvas. The launcher verifies both overrides; location and drawer tap/scroll calculations prefer the override size over the AVD's physical size. The drawer screenshot checker validates the portrait aspect ratio and exposed map strip pixels.
+
+The run 48627376278 used the older Lab main revision and did not execute the emulator. These latest changes require a new trusted APK dispatch. Do not mark the corrected drawer suite or eight-case camera-follow journey PASS until JUnit and screenshot evidence from that new run are inspected.
+
