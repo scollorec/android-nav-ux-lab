@@ -158,7 +158,7 @@ fi
 
 # Recenter is an action in the real Map Controls drawer. Open the drawer,
 # scroll its content until the action is visible, and tap its actual UI bounds.
-size="$(adb_cmd shell wm size 2>/dev/null | tr -d '\r' | sed -nE 's/.*Physical size: ([0-9]+)x([0-9]+).*/\1 \2/p' | tail -1)"
+size="$(adb_cmd shell wm size 2>/dev/null | tr -d '\r' | sed -nE 's/.*(Override|Physical) size: ([0-9]+)x([0-9]+).*/\2 \3/p' | tail -1)"
 if [[ -n "$size" ]]; then
   read -r screen_width screen_height <<< "$size"
 else
