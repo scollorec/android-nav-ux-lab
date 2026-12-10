@@ -138,7 +138,7 @@ case "${1:-}" in
     case "$3" in
       *location-recenter-window.xml)
         if [[ "$(cat "$STATE_FILE")" == "drawer-open" ]]; then
-          printf '<hierarchy><node package="%s" text="Recenter map" clickable="true" bounds="[150,650][300,750]"/></hierarchy>\n' "$EXPECTED_PACKAGE" > "$3"
+          printf '<hierarchy><node package="%s" clickable="true" bounds="[140,640][310,760]"><node package="%s" text="Recenter map" clickable="false" bounds="[150,650][300,750]"/></node></hierarchy>\n' "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" > "$3"
         else
           printf '<hierarchy><node package="%s"/></hierarchy>\n' "$EXPECTED_PACKAGE" > "$3"
         fi

@@ -298,3 +298,13 @@ Previous dispatched run [48627376278](https://github.com/scollorec/android-nav-u
 ### Latest build status — 2026-12-10
 
 Production run [48628168154](https://github.com/scollorec/Android-nav/actions/runs/48628168154), exact source SHA `a7c421b52cfbc6975f9f5bfc54a24c30baba453d`, has finished Android SDK installation and is currently running `:app:testDevDebugUnitTest`. The signed DEV build and dispatch have not yet started. Once the source run completes successfully, this Lab's corrected validator will poll until completion before retrieving the exact artifact. Run 48627376278 failed before emulator execution; it remains a source-run timing-race result, not a user-journey test.
+
+## Recenter accessibility fixture correction — 2026-12-10
+
+The latest hosted validation for Android-nav source SHA `48d065db92b65ed49d5f3923b0c2ecb09cd10d82` reached the UX Lab regression suite but stopped before emulator creation in run [48638173194](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48638173194). APK provenance, download, package/ABI checks, emulator-readiness checks and smoke fixtures passed. The location harness reported three assertion failures; no live GPS scenario or drawer emulator result was produced.
+
+Root cause was the mocked UI hierarchy in `tests/test-location-scenario.sh`: it marked the **Recenter map** text node itself clickable, whereas `.github/scripts/location-scenario.sh` resolves the clickable parent container for the label. The mock therefore supplied no matching parent bounds. The resulting failure of the recenter lookup cascaded into the explicit-recenter and follow-after-recenter assertions. This was a test-fixture mismatch, not evidence of an Android-nav app defect or a failure of the park-fill change.
+
+The fixture now models a clickable row container with a non-clickable child text node and valid row bounds. The eight location assertions and their thresholds are unchanged; no app source, GPS assertions, workflow triggers, credentials or trusted-artifact checks were modified.
+
+**Next validation:** run the complete Lab pre-emulator suite (including location and drawer regression scripts) through the next trusted dispatch. Only if those pass, inspect the hosted emulator screenshots and all location/drawer assertions. The neighbourhood-zoom screenshot must then be checked for park fill `#1F5B3A`, unchanged woodland texture, roads, water and electric-blue route. Physical Galaxy S23 acceptance remains outstanding; Android-nav PR #15 remains open, draft and unmerged.
