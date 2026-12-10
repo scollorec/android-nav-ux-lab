@@ -244,3 +244,8 @@ The screenshot visually shows the known requested drawer geometry and hierarchy:
 
 Physical Galaxy S23 acceptance remains outstanding. Keep PR #15 draft/unmerged until corrected hosted tests, exact Stitch comparison when its asset can be retrieved, and device owner acceptance are complete.
 
+
+
+### Corrected harness dispatch — current status 2026-12-10
+
+Android-nav checklist commit `e113a8c097d9fbcd9ae9010ab1adba5cd9159480` triggered production build [run 48626244980](https://github.com/scollorec/Android-nav/actions/runs/48626244980). It was in Gradle setup at last check; signed APK and UX Lab dispatch are still pending. If successful, the exact APK should exercise the corrected pixel-based drawer map-strip check and the eight-case GPS pan/suspend/recenter/resume suite. The first run [48614741248](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48614741248) remains accurately recorded as 4/4 location checks passed, drawer screenshot captured and 4/5 drawer checks passed due to the false-negative accessibility-node assertion.
