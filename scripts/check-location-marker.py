@@ -84,6 +84,8 @@ def main() -> int:
         type=float,
         help="Maximum map-background change; use after a manual pan to prove a new GPS fix did not move the camera",
     )
+    parser.add_argument("--marker-must-move-from", type=Path, help="Prior screenshot; require the detected GPS marker to move")
+    parser.add_argument("--min-marker-displacement", type=float, default=0.015)
     args = parser.parse_args()
     try:
         image = Image.open(args.image).convert("RGB")
