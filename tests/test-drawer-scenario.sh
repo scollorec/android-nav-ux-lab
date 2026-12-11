@@ -6,11 +6,13 @@ SCRIPT="$ROOT/.github/scripts/drawer-scenario.sh"
 CHECKER="$ROOT/scripts/check-drawer-map-visible.py"
 LAUNCHER="$ROOT/.github/scripts/launch-emulator-and-smoke.sh"
 WORKFLOW="$ROOT/.github/workflows/android-nav-emulator-smoke.yml"
+PYTHON_BIN="${SCREENSHOT_PYTHON:-python3}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
+command -v "$PYTHON_BIN" >/dev/null
 bash -n "$SCRIPT"
-python3 -m py_compile "$CHECKER"
+"$PYTHON_BIN" -m py_compile "$CHECKER"
 grep -q 'bash "$SCRIPT_DIR/drawer-scenario.sh"' "$LAUNCHER"
 grep -q 'bash tests/test-drawer-scenario.sh' "$WORKFLOW"
 grep -q 'drawer-open.png' "$SCRIPT"
@@ -24,7 +26,7 @@ if grep -Eq '^  (push|pull_request|pull_request_target):' "$WORKFLOW"; then
 fi
 
 mkdir -p "$TMP/bin" "$TMP/evidence/diagnostics"
-python3 - "$TMP" <<'PY'
+"$PYTHON_BIN" - "$TMP" <<'PY'
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -80,46 +82,15 @@ ADB
 chmod +x "$TMP/bin/adb"
 export PATH="$TMP/bin:$PATH"
 export ADB_BIN=adb EXPECTED_PACKAGE="com.example.nav" ANDROID_SERIAL="emulator-5554"
+export SCREENSHOT_PYTHON="$PYTHON_BIN"
 export MOCK_TAP_LOG="$TMP/tap.log"
 export MOCK_DRAWER_SCREENSHOT="$TMP/drawer-with-map.png"
 export MOCK_BLANK_SCREENSHOT="$TMP/drawer-without-map.png"
 
 EVIDENCE_DIR="$TMP/evidence" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT"
-grep -q '^43 1170
+grep -Fxq "43 1170" "$MOCK_TAP_LOG"
 test -s "$TMP/evidence/screenshots/drawer-open.png"
-python3 - "$TMP/evidence/junit-drawer.xml" <<'PY'
-import sys
-import xml.etree.ElementTree as ET
-suite = ET.parse(sys.argv[1]).getroot()
-expected = {
-    "drawer_hierarchy_belongs_to_production_app",
-    "drawer_and_quick_waypoints_are_visible",
-    "route_preview_section_is_visible",
-    "exposed_map_strip_has_visual_detail",
-    "drawer_open_screenshot_captured",
-}
-actual = {case.attrib["name"] for case in suite.findall("testcase")}
-assert suite.attrib["tests"] == "5", suite.attrib
-assert suite.attrib["failures"] == "0", suite.attrib
-assert actual == expected, actual
-PY
-
-if MOCK_DRAWER_PRESENT=0 EVIDENCE_DIR="$TMP/negative-drawer" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT" > "$TMP/negative-drawer.log" 2>&1; then
-  echo "Expected closed drawer to fail the visible-section assertions." >&2
-  exit 1
-fi
-grep -q 'name="drawer_and_quick_waypoints_are_visible"><failure' "$TMP/negative-drawer/junit-drawer.xml"
-
-if MOCK_MAP_VISIBLE=0 EVIDENCE_DIR="$TMP/negative-map" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT" > "$TMP/negative-map.log" 2>&1; then
-  echo "Expected a blank exposed map strip to fail the pixel assertion." >&2
-  exit 1
-fi
-grep -q 'name="exposed_map_strip_has_visual_detail"><failure' "$TMP/negative-map/junit-drawer.xml"
-
-echo "All drawer-open screenshot regression tests passed."
- "$MOCK_TAP_LOG"
-test -s "$TMP/evidence/screenshots/drawer-open.png"
-python3 - "$TMP/evidence/junit-drawer.xml" <<'PY'
+"$PYTHON_BIN" - "$TMP/evidence/junit-drawer.xml" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 suite = ET.parse(sys.argv[1]).getroot()
