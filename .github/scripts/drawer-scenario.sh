@@ -57,6 +57,8 @@ if [[ -n "$size" ]]; then
   tap_x="${DRAWER_TAP_X:-$((screen_width / 25))}"
   tap_y="${DRAWER_TAP_Y:-$((screen_height / 2))}"
 else
+  screen_width=1080
+  screen_height=1920
   tap_x="${DRAWER_TAP_X:-42}"
   tap_y="${DRAWER_TAP_Y:-960}"
 fi
