@@ -334,3 +334,30 @@ The harness now adds:
 - The launcher now collects park and drawer evidence even when the independent GPS suite fails, while preserving the GPS JUnit failure and returning its non-zero result at the end.
 
 The next trusted production dispatch must run the new preflight test, then inspect the actual park screenshot and `diagnostics/park-fill-check.json`. Only a passing pixel result for both park data representations, with woodland/roads/water/route preserved on-screen, supports a visual park-fill pass. PR #15 stays open/draft/unmerged and physical Galaxy S23 acceptance remains outstanding.
+
+## Park fill and full hosted regression validation passed — 2026-12-11
+
+Lab run [48751680945](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48751680945) completed **SUCCESS** on Lab main SHA `d34c512b0966f75ff149873fdf78d116d35e664f`, consuming the signed DEV APK from Android-nav production run [48750578844](https://github.com/scollorec/Android-nav/actions/runs/48750578844), exact app source SHA `dea243c63e054fb982cd376c39718b3af9e5d742`.
+
+- Source-run provenance, signed artifact download, digest, package, ABI and APK checksum: PASS.
+- All five pre-emulator regression scripts: PASS (readiness, smoke, location mock, park-style mock, drawer mock).
+- Android API 35 x86_64 AVD and KVM: PASS.
+- Installed app, MapLibre map, viewport visual-detail and no-crash smoke suite: **7 tests / 0 failures**.
+- Synthetic location/follow/recenter device suite: **8 tests / 0 failures**.
+- Drawer screenshot and visible-map strip suite: **5 tests / 0 failures**.
+- Neighbourhood park-fill screenshot suite: **2 tests / 0 failures**.
+
+### Park screenshot evidence
+
+- Image: `screenshots/park-neighbourhood.png`, 1080×2340.
+- The launcher restarted Android-nav, panned from its default camera to the Hyde Park neighbourhood and zoomed to neighbourhood scale before capture.
+- The pixel checker inspected the map viewport for approved RGB `(31, 91, 58)` / `#1F5B3A`.
+- Exact target-colour pixels: **22,162**.
+- Pixels within tolerance: **22,438**.
+- Green-hue pixels: **22,568**, ratio **1.0629%** of the checked map viewport.
+- Minimum threshold: 300 pixels.
+- Checker JSON: `diagnostics/park-fill-check.json`, result `ok=true`.
+- Screenshot SHA-256: `55b93d90870548f2b379e18500f927b84af091bffea559e8f3b3dc3eacc8d67f`.
+- Evidence artifact [16503407290](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48751680945/artifacts/16503407290), expires 2026-12-16.
+
+**Conclusion:** hosted emulator visual acceptance for the park-fill change is PASS. The screenshot visibly shows dark-green park polygons while retaining the electric-blue route and map detail. The GPS/follow/recenter checks also passed in this run. Physical Galaxy S23 owner acceptance remains device-only and outstanding; app PR #15 remains draft/unmerged.
