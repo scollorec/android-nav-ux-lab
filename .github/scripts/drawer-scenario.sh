@@ -97,3 +97,76 @@ if [[ -s "$SCREENSHOT" ]]; then
 else
   record_check "drawer_open_screenshot_captured" false
 fi
+
+
+# Locate the new map-layer configuration action in the actual drawer, scrolling the
+# drawer content if the Map Controls section is below the initial viewport.
+settings_bounds=""
+for attempt in $(seq 1 10); do
+  adb_cmd shell uiautomator dump /sdcard/map-layer-settings-window.xml > "$EVIDENCE_DIR/diagnostics/map-layer-settings-dump.txt" 2>&1 || true
+  adb_cmd pull /sdcard/map-layer-settings-window.xml "$EVIDENCE_DIR/diagnostics/map-layer-settings-window.xml" >> "$EVIDENCE_DIR/diagnostics/map-layer-settings-dump.txt" 2>&1 || true
+  settings_bounds="$("$SCREENSHOT_PYTHON" - "$EVIDENCE_DIR/diagnostics/map-layer-settings-window.xml" <<'PY'
+import re, sys
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+path = Path(sys.argv[1])
+if not path.exists():
+    raise SystemExit(0)
+try:
+    root = ET.parse(path).getroot()
+except ET.ParseError:
+    raise SystemExit(0)
+parents = {child: parent for parent in root.iter() for child in parent}
+for node in root.iter():
+    if node.attrib.get("text", "").strip().lower() == "map layer settings":
+        target = node
+        while target in parents and parents[target].attrib.get("clickable") != "true":
+            target = parents[target]
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", target.attrib.get("bounds", ""))
+        if match:
+            x1, y1, x2, y2 = map(int, match.groups())
+            print((x1+x2)//2, (y1+y2)//2)
+            raise SystemExit(0)
+raise SystemExit(0)
+PY
+)" || settings_bounds=""
+  if [[ -n "$settings_bounds" ]]; then break; fi
+  scroll_x=$((screen_width * 42 / 100))
+  scroll_start=$((screen_height * 88 / 100))
+  scroll_end=$((screen_height * 32 / 100))
+  adb_cmd shell input swipe "$scroll_x" "$scroll_start" "$scroll_x" "$scroll_end" 450 > "$EVIDENCE_DIR/diagnostics/map-layer-settings-scroll-$attempt.txt" 2>&1 || true
+  sleep 0.4
+done
+
+if [[ -n "$settings_bounds" ]]; then
+  read -r settings_x settings_y <<< "$settings_bounds"
+  printf '%s %s\n' "$settings_x" "$settings_y" > "$EVIDENCE_DIR/diagnostics/map-layer-settings-tap-target.txt"
+  if adb_cmd shell input tap "$settings_x" "$settings_y" > "$EVIDENCE_DIR/diagnostics/map-layer-settings-tap.txt" 2>&1; then
+    record_check "map_layer_settings_action_found_and_tapped" true
+  else
+    record_check "map_layer_settings_action_found_and_tapped" false
+  fi
+else
+  record_check "map_layer_settings_action_found_and_tapped" false
+fi
+
+SETTINGS_UI_XML="$EVIDENCE_DIR/diagnostics/map-layer-settings-dialog.xml"
+if [[ -n "$settings_bounds" ]]; then
+  sleep "$SETTLE_SECONDS"
+  adb_cmd shell uiautomator dump /sdcard/map-layer-settings-dialog.xml > "$EVIDENCE_DIR/diagnostics/map-layer-settings-dialog-dump.txt" 2>&1 || true
+  adb_cmd pull /sdcard/map-layer-settings-dialog.xml "$SETTINGS_UI_XML" >> "$EVIDENCE_DIR/diagnostics/map-layer-settings-dialog-dump.txt" 2>&1 || true
+  adb_cmd exec-out screencap -p > "$EVIDENCE_DIR/screenshots/map-layer-settings.png" 2> "$EVIDENCE_DIR/diagnostics/map-layer-settings-screenshot-capture.txt" || true
+fi
+
+if [[ -s "$SETTINGS_UI_XML" ]] && \
+    grep -Fq 'text="Map layer settings"' "$SETTINGS_UI_XML" && \
+    grep -Fq 'text="Water"' "$SETTINGS_UI_XML" && \
+    grep -Fq 'text="Road network"' "$SETTINGS_UI_XML" && \
+    grep -Fq 'text="Buildings"' "$SETTINGS_UI_XML"; then
+  record_check "map_layer_settings_dialog_shows_individual_layer_switches" true
+else
+  record_check "map_layer_settings_dialog_shows_individual_layer_switches" false
+fi
+
+

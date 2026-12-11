@@ -361,3 +361,10 @@ Lab run [48751680945](https://github.com/scollorec/android-nav-ux-lab/actions/ru
 - Evidence artifact [16503407290](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48751680945/artifacts/16503407290), expires 2026-12-16.
 
 **Conclusion:** hosted emulator visual acceptance for the park-fill change is PASS. The screenshot visibly shows dark-green park polygons while retaining the electric-blue route and map detail. The GPS/follow/recenter checks also passed in this run. Physical Galaxy S23 owner acceptance remains device-only and outstanding; app PR #15 remains draft/unmerged.
+
+
+## Configurable map layers — Android-nav feature branch 2026-12-11
+
+Android-nav commit [8ebd6d1](https://github.com/scollorec/Android-nav/commit/8ebd6d1f54a899fac3f2216c1ef442136593b4b3) adds Tesla-inspired cartographic colours and a drawer Map layer settings dialog with ten independent persistent layer-group switches. The production build/UX Lab dispatch was triggered from that commit.
+
+The Lab drawer scenario is being extended to scroll to the actual Map Controls entry, tap **Map layer settings**, and verify the dialog exposes individual Water, Road network and Buildings controls. It captures a dedicated `screenshots/map-layer-settings.png` and records two additional JUnit assertions. The preflight mock fixture is updated in parallel to model the action/dialog and check the tap coordinates. This remains a Lab harness test; physical Galaxy S23 acceptance is separate.

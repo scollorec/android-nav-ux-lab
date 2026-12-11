@@ -19,6 +19,10 @@ grep -q 'drawer-open.png' "$SCRIPT"
 grep -q 'text="APEX DRIVE"' "$SCRIPT"
 grep -q 'text="QUICK WAYPOINTS"' "$SCRIPT"
 grep -q 'text="ROUTE PREVIEW"' "$SCRIPT"
+grep -q 'Map layer settings' "$SCRIPT"
+grep -q 'text="Water"' "$SCRIPT"
+grep -q 'text="Road network"' "$SCRIPT"
+grep -q 'map-layer-settings.png' "$SCRIPT"
 grep -q 'check-drawer-map-visible.py' "$SCRIPT"
 if grep -Eq '^  (push|pull_request|pull_request_target):' "$WORKFLOW"; then
   echo "The UX Lab workflow must remain repository-dispatch/manual-only." >&2
@@ -57,7 +61,7 @@ case "${1:-}" in
       wm) printf "Physical size: 1080x1920\nOverride size: 1080x2340\n" ;;
       input)
         [[ "${3:-}" == "tap" ]] || exit 8
-        printf '%s %s\n' "${4:-}" "${5:-}" > "$MOCK_TAP_LOG"
+        printf '%s %s\n' "${4:-}" "${5:-}" >> "$MOCK_TAP_LOG"
         ;;
       uiautomator) echo "UI hierarchy dumped to: /sdcard/drawer-window.xml" ;;
       dumpsys) echo "Mock activity state" ;;
@@ -65,7 +69,7 @@ case "${1:-}" in
     ;;
   pull)
     if [[ "${MOCK_DRAWER_PRESENT:-1}" == "1" ]]; then
-      printf '<hierarchy><node package="%s" text="APEX DRIVE"/><node package="%s" text="QUICK WAYPOINTS"/><node package="%s" text="ROUTE PREVIEW"/></hierarchy>\n' "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" > "$3"
+      printf '<hierarchy><node package="%s" text="APEX DRIVE"/><node package="%s" text="QUICK WAYPOINTS"/><node package="%s" text="ROUTE PREVIEW"/><node package="%s" text="Map layer settings" clickable="true" bounds="[30,1650][850,1750]"/><node package="%s" text="Water"/><node package="%s" text="Road network"/><node package="%s" text="Buildings"/></hierarchy>\n' "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" > "$3"
     else
       printf '<hierarchy><node package="%s"/></hierarchy>\n' "$EXPECTED_PACKAGE" > "$3"
     fi
@@ -89,6 +93,7 @@ export MOCK_BLANK_SCREENSHOT="$TMP/drawer-without-map.png"
 
 EVIDENCE_DIR="$TMP/evidence" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT"
 grep -Fxq "43 1170" "$MOCK_TAP_LOG"
+grep -Fxq "440 1700" "$MOCK_TAP_LOG"
 test -s "$TMP/evidence/screenshots/drawer-open.png"
 "$PYTHON_BIN" - "$TMP/evidence/junit-drawer.xml" <<'PY'
 import sys
@@ -100,9 +105,11 @@ expected = {
     "route_preview_section_is_visible",
     "exposed_map_strip_has_visual_detail",
     "drawer_open_screenshot_captured",
+    "map_layer_settings_action_found_and_tapped",
+    "map_layer_settings_dialog_shows_individual_layer_switches",
 }
 actual = {case.attrib["name"] for case in suite.findall("testcase")}
-assert suite.attrib["tests"] == "5", suite.attrib
+assert suite.attrib["tests"] == "7", suite.attrib
 assert suite.attrib["failures"] == "0", suite.attrib
 assert actual == expected, actual
 PY
