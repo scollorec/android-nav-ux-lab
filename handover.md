@@ -320,3 +320,17 @@ The pre-emulator test step then failed in `tests/test-drawer-scenario.sh` with `
 **Correction:** this test is rewritten to use `PYTHON_BIN="${SCREENSHOT_PYTHON:-python3}"` consistently for every Pillow-dependent Python invocation and exports that same interpreter to the drawer scenario. The duplicated tail and malformed tap assertion in the previous test file were also removed. The actual drawer checks, positive/negative fixtures and five JUnit assertions are preserved.
 
 No production app source, GPS assertions, screenshot thresholds, workflow triggers, credentials or trusted artifact checks changed. The next trusted signed build/dispatch must run the full regression step again; only after all four preflight test scripts pass can the hosted emulator stage execute. The emulator must then capture resting/drawer/neighbourhood-zoom screenshots and prove the park fill `#1F5B3A`; woodland texture, roads, water and electric-blue route must remain unchanged. Physical Galaxy S23 acceptance remains outstanding and Android-nav PR #15 remains open/draft/unmerged.
+
+## Park-fill root-cause fix and hosted visual evidence — 2026-12-11
+
+App source commit `6e15d700b412ba2c058469d88e7f9107d4892608` corrects the park mapping gap: in addition to the existing `landuse_park` layer override, it creates a fill overlay for `openmaptiles/landcover` features where `class=grass` and `subclass` is `park`, `recreation_ground`, `village_green` or `garden`. The overlay uses `#1F5B3A`, is placed above the base park fill layer (before roads/labels), and leaves patterned woodland untouched. Unit tests were added for this second representation and exclusion of woodland classes. Production CI run [48750057723](https://github.com/scollorec/Android-nav/actions/runs/48750057723) is running for this change; no build/test result is claimed here.
+
+The preceding hosted Lab run [48747937981](https://github.com/scollorec/android-nav-ux-lab/actions/runs/48747937981) reached the emulator. Preflight checks and mocked location/drawer tests passed; on-device smoke passed, but five real location assertions failed because no blue location halo was detected and the camera remained at the world-scale default view. The screenshots therefore did not provide neighbourhood-zoom park evidence. The log records repeated Fused Location Provider `blocked - too close` messages. Do not report GPS acceptance or attribute those failures to the park style.
+
+The harness now adds:
+- `scripts/check-park-fill.py`: checks a neighbourhood screenshot for pixels near the exact approved RGB fill (31, 91, 58), not just generic map detail.
+- `.github/scripts/park-style-scenario.sh`: restarts the app to restore the deterministic initial camera, pans from the default UK centre to Hyde Park, zooms to neighbourhood scale and captures `screenshots/park-neighbourhood.png`.
+- `tests/test-park-style-scenario.sh`: positive and negative pixel fixtures plus command/JUnit regression checks.
+- The launcher now collects park and drawer evidence even when the independent GPS suite fails, while preserving the GPS JUnit failure and returning its non-zero result at the end.
+
+The next trusted production dispatch must run the new preflight test, then inspect the actual park screenshot and `diagnostics/park-fill-check.json`. Only a passing pixel result for both park data representations, with woodland/roads/water/route preserved on-screen, supports a visual park-fill pass. PR #15 stays open/draft/unmerged and physical Galaxy S23 acceptance remains outstanding.

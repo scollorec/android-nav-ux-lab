@@ -128,5 +128,19 @@ grep -Fq 'Override density: 440' "$EVIDENCE_DIR/diagnostics/emulator-display-den
 "$ADB_BIN" -s "$ANDROID_SERIAL" logcat -c
 write_bootstrap_junit 0
 ENABLE_LOCATION_SCENARIOS=1 bash "$SCRIPT_DIR/emulator-smoke.sh"
-bash "$SCRIPT_DIR/location-scenario.sh"
+
+# Keep collecting independent UI evidence even if the GPS suite fails. The
+# location JUnit result remains failed and is returned after park/drawer capture.
+location_status=0
+if bash "$SCRIPT_DIR/location-scenario.sh"; then
+  echo "GPS location/follow/recenter suite passed."
+else
+  location_status=$?
+  echo "::warning::GPS suite failed with exit $location_status; continuing with park and drawer screenshots."
+fi
+bash "$SCRIPT_DIR/park-style-scenario.sh"
 bash "$SCRIPT_DIR/drawer-scenario.sh"
+if [[ "$location_status" -ne 0 ]]; then
+  echo "::error::GPS location/follow/recenter suite failed; park and drawer evidence was still collected."
+  exit "$location_status"
+fi
