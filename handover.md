@@ -368,3 +368,10 @@ Lab run [48751680945](https://github.com/scollorec/android-nav-ux-lab/actions/ru
 Android-nav commit [8ebd6d1](https://github.com/scollorec/Android-nav/commit/8ebd6d1f54a899fac3f2216c1ef442136593b4b3) adds Tesla-inspired cartographic colours and a drawer Map layer settings dialog with ten independent persistent layer-group switches. The production build/UX Lab dispatch was triggered from that commit.
 
 The Lab drawer scenario is being extended to scroll to the actual Map Controls entry, tap **Map layer settings**, and verify the dialog exposes individual Water, Road network and Buildings controls. It captures a dedicated `screenshots/map-layer-settings.png` and records two additional JUnit assertions. The preflight mock fixture is updated in parallel to model the action/dialog and check the tap coordinates. This remains a Lab harness test; physical Galaxy S23 acceptance is separate.
+
+
+## Route-line screenshot harness — 2026-12-11
+
+The UX Lab now includes a route-line visual scenario for the Stitch S23 gradient. After the location and park scenarios, it restarts Android-Nav with a synthetic central-Paris origin, selects a destination using a map tap, waits for the real route-preview state, and captures `screenshots/route-gradient.png`. The screenshot checker separately requires the electric-blue origin colour, mid periwinkle and pale destination colour in the map viewport. Its positive/negative fixtures are covered by `tests/test-route-line-scenario.sh`.
+
+The route scenario is independent from the GPS/park/drawer suites: failure is recorded and the drawer evidence is still collected, but the overall hosted run remains failed if the gradient cannot be verified. It uses the app's actual routing service and the app's actual MapLibre GeoJSON route source; a successful mock fixture is only a preflight regression result, not an emulator/device pass.

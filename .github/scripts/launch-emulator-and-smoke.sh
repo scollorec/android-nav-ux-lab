@@ -139,8 +139,23 @@ else
   echo "::warning::GPS suite failed with exit $location_status; continuing with park and drawer screenshots."
 fi
 bash "$SCRIPT_DIR/park-style-scenario.sh"
+
+# Route-gradient validation is independent from GPS/park/drawer tests. Preserve
+# its failure but continue gathering drawer evidence for the same APK.
+route_line_status=0
+if bash "$SCRIPT_DIR/route-line-scenario.sh"; then
+  echo "Stitch route-line screenshot and gradient pixel checks passed."
+else
+  route_line_status=$?
+  echo "::warning::Route-line visual test failed with exit $route_line_status; continuing with drawer evidence."
+fi
+
 bash "$SCRIPT_DIR/drawer-scenario.sh"
 if [[ "$location_status" -ne 0 ]]; then
-  echo "::error::GPS location/follow/recenter suite failed; park and drawer evidence was still collected."
+  echo "::error::GPS location/follow/recenter suite failed; park, route-line and drawer evidence was still collected."
   exit "$location_status"
+fi
+if [[ "$route_line_status" -ne 0 ]]; then
+  echo "::error::Stitch route-line visual test failed; drawer evidence was still collected."
+  exit "$route_line_status"
 fi
