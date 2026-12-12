@@ -122,9 +122,14 @@ except ET.ParseError:
 parents = {child: parent for parent in root.iter() for child in parent}
 for node in root.iter():
     if node.attrib.get("text", "").strip().lower() == "map layer settings":
+        # The labelled node may itself be clickable, or may sit inside a
+        # clickable row/container. Walk from the label upward and use the
+        # nearest clickable node's bounds in either case.
         target = node
-        while target in parents and parents[target].attrib.get("clickable") != "true":
-            target = parents[target]
+        while target is not None and target.attrib.get("clickable") != "true":
+            target = parents.get(target)
+        if target is None:
+            continue
         match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", target.attrib.get("bounds", ""))
         if match:
             x1, y1, x2, y2 = map(int, match.groups())
