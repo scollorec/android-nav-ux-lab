@@ -69,7 +69,15 @@ case "${1:-}" in
     ;;
   pull)
     if [[ "${MOCK_DRAWER_PRESENT:-1}" == "1" ]]; then
-      printf '<hierarchy><node package="%s" text="APEX DRIVE"/><node package="%s" text="QUICK WAYPOINTS"/><node package="%s" text="ROUTE PREVIEW"/><node package="%s" text="Map layer settings" clickable="true" bounds="[30,1650][850,1750]"/><node package="%s" text="Water"/><node package="%s" text="Road network"/><node package="%s" text="Buildings"/></hierarchy>\n' "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" > "$3"
+      if [[ "${MOCK_CLICKABLE_ANCESTOR:-0}" == "1" ]]; then
+        # The text label is not clickable; its row container is. The tap
+        # must use the nearest clickable ancestor's bounds (centre 440,1700),
+        # not the smaller label bounds (centre 300,1700).
+        printf '<hierarchy><node package="%s" text="APEX DRIVE"/><node package="%s" text="QUICK WAYPOINTS"/><node package="%s" text="ROUTE PREVIEW"/><node package="%s" clickable="true" bounds="[30,1650][850,1750]"><node package="%s" text="Map layer settings" clickable="false" bounds="[200,1680][400,1720]"/></node><node package="%s" text="Water"/><node package="%s" text="Road network"/><node package="%s" text="Buildings"/></hierarchy>\n' "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" > "$3"
+      else
+        # Also cover a Map layer settings node that is itself clickable.
+        printf '<hierarchy><node package="%s" text="APEX DRIVE"/><node package="%s" text="QUICK WAYPOINTS"/><node package="%s" text="ROUTE PREVIEW"/><node package="%s" text="Map layer settings" clickable="true" bounds="[30,1650][850,1750]"/><node package="%s" text="Water"/><node package="%s" text="Road network"/><node package="%s" text="Buildings"/></hierarchy>\n' "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" "$EXPECTED_PACKAGE" > "$3"
+      fi
     else
       printf '<hierarchy><node package="%s"/></hierarchy>\n' "$EXPECTED_PACKAGE" > "$3"
     fi
@@ -113,6 +121,20 @@ assert suite.attrib["tests"] == "7", suite.attrib
 assert suite.attrib["failures"] == "0", suite.attrib
 assert actual == expected, actual
 PY
+
+# Exercise a non-clickable label nested inside a clickable row/container.
+# The parser must select the nearest clickable ancestor's full tap bounds.
+: > "$MOCK_TAP_LOG"
+MOCK_CLICKABLE_ANCESTOR=1 EVIDENCE_DIR="$TMP/ancestor-evidence" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT"
+grep -Fxq "43 1170" "$MOCK_TAP_LOG"
+grep -Fxq "440 1700" "$MOCK_TAP_LOG"
+"$PYTHON_BIN" - "$TMP/ancestor-evidence/junit-drawer.xml" <<'PYXML'
+import sys
+import xml.etree.ElementTree as ET
+suite = ET.parse(sys.argv[1]).getroot()
+assert suite.attrib["tests"] == "7", suite.attrib
+assert suite.attrib["failures"] == "0", suite.attrib
+PYXML
 
 if MOCK_DRAWER_PRESENT=0 EVIDENCE_DIR="$TMP/negative-drawer" DRAWER_SETTLE_SECONDS=0 bash "$SCRIPT" > "$TMP/negative-drawer.log" 2>&1; then
   echo "Expected closed drawer to fail the visible-section assertions." >&2
